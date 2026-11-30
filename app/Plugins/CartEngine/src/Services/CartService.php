@@ -44,26 +44,19 @@ final class CartService implements CartServiceInterface
      */
     public function getLines(User|GuestCustomer|null $user): array
     {
-        if ($user instanceof User) {
-            $cart = $this->repository->findCartWithRelations('user_id', $user->id);
-        } else {
-            $sessionId = $this->contextResolver->getGuestCartIdentifier();
-            $cart = $this->repository->findCartWithRelations('session_id', $sessionId);
-        }
+        $cart = $this->findCart($user, lockForUpdate: false);
 
-        if (! $cart) {
-            return [];
-        }
+        return $this->extractCartLines($cart);
+    }
 
-        $lines = [];
-        foreach ($cart->items as $item) {
-            $line = $this->buildCartLine($item);
-            if ($line !== null) {
-                $lines[] = $line;
-            }
-        }
+    /**
+     * @return list<CartLine>
+     */
+    public function lockAndGetLines(User|GuestCustomer|null $user): array
+    {
+        $cart = $this->findCart($user, lockForUpdate: true);
 
-        return $lines;
+        return $this->extractCartLines($cart);
     }
 
     /**
@@ -269,6 +262,41 @@ final class CartService implements CartServiceInterface
         $this->repository->migrateCart($guestCart, $userCart);
 
         $this->contextResolver->clearGuestSession();
+    }
+
+    private function findCart(User|GuestCustomer|null $user, bool $lockForUpdate): ?Cart
+    {
+        if ($user instanceof User) {
+            return $lockForUpdate
+                ? $this->repository->findCartWithRelationsForUpdate('user_id', $user->id)
+                : $this->repository->findCartWithRelations('user_id', $user->id);
+        }
+
+        $sessionId = $this->contextResolver->getGuestCartIdentifier();
+
+        return $lockForUpdate
+            ? $this->repository->findCartWithRelationsForUpdate('session_id', $sessionId)
+            : $this->repository->findCartWithRelations('session_id', $sessionId);
+    }
+
+    /**
+     * @return list<CartLine>
+     */
+    private function extractCartLines(?Cart $cart): array
+    {
+        if (! $cart) {
+            return [];
+        }
+
+        $lines = [];
+        foreach ($cart->items as $item) {
+            $line = $this->buildCartLine($item);
+            if ($line !== null) {
+                $lines[] = $line;
+            }
+        }
+
+        return $lines;
     }
 
     private function buildCartLine(CartItem $item): ?CartLine

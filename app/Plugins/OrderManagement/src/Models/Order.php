@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property int $id
  * @property string $order_number
+ * @property string|null $idempotency_key
  * @property string|null $merchant_order_id
  * @property string|null $transaction_id
  * @property string|null $paymob_order_id
@@ -59,6 +60,7 @@ final class Order extends Model
 
     protected $fillable = [
         'order_number',
+        'idempotency_key',
         'merchant_order_id',
         'transaction_id',
         'paymob_order_id',
@@ -95,6 +97,7 @@ final class Order extends Model
      * @var list<string>
      */
     protected $hidden = [
+        'idempotency_key',
         'payment_data',
         'transaction_id',
         'merchant_order_id',

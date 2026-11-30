@@ -32,6 +32,22 @@ final class CartRepository implements CartRepositoryInterface
             ->first();
     }
 
+    public function findCartWithRelationsForUpdate(string $column, mixed $value): ?Cart
+    {
+        $cart = Cart::query()
+            ->where($column, $value)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $cart) {
+            return null;
+        }
+
+        $cart->load(self::CART_RELATIONS);
+
+        return $cart;
+    }
+
     public function countCartItems(?Cart $cart): int
     {
         if (! $cart) {

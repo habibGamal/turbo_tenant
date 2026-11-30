@@ -18,6 +18,13 @@ interface CartServiceInterface
     public function getLines(User|GuestCustomer|null $user): array;
 
     /**
+     * Lock the customer's cart row for update inside an active transaction and return its lines.
+     *
+     * @return list<CartLine>
+     */
+    public function lockAndGetLines(User|GuestCustomer|null $user): array;
+
+    /**
      * @param  list<array{id: int, quantity: int}>  $extras
      * @return list<CartLine> the cart after the change
      */

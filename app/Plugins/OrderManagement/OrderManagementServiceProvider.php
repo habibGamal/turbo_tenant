@@ -53,6 +53,7 @@ final class OrderManagementServiceProvider extends ServiceProvider
         $this->app->bind(PlaceOrderServiceInterface::class, PlaceOrderService::class);
         $this->app->bind(PlaceOrderService::class);
 
+        $this->app->singleton(src\Services\OnlinePaymentAvailabilityChecker::class);
         $this->app->singleton(src\Filament\Checklist\FirstOrderSetupChecklistItem::class);
         $this->app->tag([src\Filament\Checklist\FirstOrderSetupChecklistItem::class], 'admin.setup-checklist');
 

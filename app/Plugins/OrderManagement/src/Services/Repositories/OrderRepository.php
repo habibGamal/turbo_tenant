@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Plugins\OrderManagement\src\Services\Repositories;
 
+use App\Core\Contracts\Customer;
 use App\Plugins\CartEngine\src\DTOs\CartLine;
 use App\Plugins\CartEngine\src\DTOs\CartLineComponent;
 use App\Plugins\CartEngine\src\DTOs\CartLineExtra;
@@ -30,6 +31,23 @@ final class OrderRepository implements OrderRepositoryInterface
         private readonly CartServiceInterface $cartService,
         private readonly AddressBook $addressBook
     ) {}
+
+    public function findByIdempotencyKeyForCustomer(string $idempotencyKey, Customer $customer, bool $lockForUpdate = false): ?Order
+    {
+        $query = Order::query()->where('idempotency_key', $idempotencyKey);
+
+        if ($customer->isGuest()) {
+            $query->where('guest_user_id', $customer->customerId());
+        } else {
+            $query->where('user_id', $customer->customerId());
+        }
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
+    }
 
     /**
      * @param  list<CartLine>  $lines
@@ -79,6 +97,7 @@ final class OrderRepository implements OrderRepositoryInterface
 
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
+                'idempotency_key' => $data->idempotencyKey,
                 'user_id' => $isGuest ? null : $customerId,
                 'guest_user_id' => $isGuest ? $customerId : null,
                 'branch_id' => $data->branchId,

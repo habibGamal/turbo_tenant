@@ -20,7 +20,8 @@ final readonly class PlaceOrderData
         public ?int $couponId = null,
         public ?string $note = null,
         public string $type = 'web_delivery',
-        public array $billingData = []
+        public array $billingData = [],
+        public ?string $idempotencyKey = null
     ) {}
 
     public function isGuest(): bool

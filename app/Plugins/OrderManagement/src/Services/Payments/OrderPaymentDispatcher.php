@@ -51,6 +51,15 @@ final class OrderPaymentDispatcher implements OrderPaymentDispatcherInterface
             );
         }
 
+        if (! empty($paymentResult->checkoutUrl)) {
+            $existingPaymentData = is_array($order->payment_data) ? $order->payment_data : [];
+            $order->update([
+                'payment_data' => array_merge($existingPaymentData, [
+                    'checkout_url' => $paymentResult->checkoutUrl,
+                ]),
+            ]);
+        }
+
         Log::info('Payment intention created', [
             'order_id' => $order->id,
             'paymentResult' => [

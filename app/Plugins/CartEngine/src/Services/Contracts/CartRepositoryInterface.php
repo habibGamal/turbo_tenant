@@ -12,6 +12,8 @@ interface CartRepositoryInterface
 {
     public function findCartWithRelations(string $column, mixed $value): ?Cart;
 
+    public function findCartWithRelationsForUpdate(string $column, mixed $value): ?Cart;
+
     public function countCartItems(?Cart $cart): int;
 
     public function findCartItemOrFail(int $itemId): CartItem;
