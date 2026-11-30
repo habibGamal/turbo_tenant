@@ -81,6 +81,9 @@ final class PaymentProcessingServiceProvider extends ServiceProvider
 
         $this->app->tag([src\Http\Rules\BillingDataRulesContributor::class], 'order.placement.rules');
 
+        $this->app->singleton(src\Services\PaymentProcessingOnlineAvailability::class);
+        $this->app->tag([src\Services\PaymentProcessingOnlineAvailability::class], 'order.payment.availability');
+
         $this->app->singleton(src\Settings\PaymentSettingsSection::class);
         $this->app->tag([src\Settings\PaymentSettingsSection::class], 'store-settings.sections');
 

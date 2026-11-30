@@ -3,14 +3,32 @@ import { apiClient } from '@/core/api/client';
 import { emitCommerceEvent } from '@/core/analytics';
 import { PlaceOrderPayload, PlaceOrderResponse, PlaceOrderSuccessData } from '../types';
 
+export interface PlaceOrderVariables {
+    payload: PlaceOrderPayload;
+    idempotencyKey?: string;
+}
+
+function isPlaceOrderVariables(input: PlaceOrderPayload | PlaceOrderVariables): input is PlaceOrderVariables {
+    return 'payload' in input;
+}
+
 export function usePlaceOrder() {
     const queryClient = useQueryClient();
 
-    return useMutation<PlaceOrderSuccessData, Error, PlaceOrderPayload>({
+    return useMutation<PlaceOrderSuccessData, Error, PlaceOrderPayload | PlaceOrderVariables>({
         // Do not queue a purchase for automatic replay when connectivity returns.
         networkMode: 'always',
-        mutationFn: async (payload: PlaceOrderPayload) => {
-            const { data } = await apiClient.post<PlaceOrderResponse>('/api/orders/place', payload);
+        mutationFn: async (input: PlaceOrderPayload | PlaceOrderVariables) => {
+            const payload = isPlaceOrderVariables(input) ? input.payload : input;
+            const idempotencyKey = isPlaceOrderVariables(input) ? input.idempotencyKey : undefined;
+
+            const { data } = await apiClient.post<PlaceOrderResponse>(
+                '/api/orders/place',
+                payload,
+                idempotencyKey
+                    ? { headers: { 'Idempotency-Key': idempotencyKey } }
+                    : undefined
+            );
             return data.data;
         },
         onSuccess: (data) => {

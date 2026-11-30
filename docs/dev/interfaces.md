@@ -67,7 +67,7 @@ All storefront and integration endpoints are served on a **store domain** (tenan
 | GET | `/api/locations-delivery`, `/governorates`, `/branches` | Delivery geography and branches | public | [Locations](features/locations-delivery.md) |
 | GET/POST/PUT/PATCH/DELETE | `/api/locations-delivery/addresses[/{address}]` | Address book | auth + owner policy | Locations |
 | POST | `/api/coupons/validate` | Check a code against the current cart: `code`, `address_id?`, `guest_phone?` | session | [Coupons](features/coupons.md) |
-| POST | `/api/orders/place` | Place order: `branch_id`, `type` (`web_delivery`/`web_takeaway`), `payment_method`, `address_id?`, `coupon_id?`, `note?`, plus plugin fields (`guest_data`, billing data) | session or guest | [Checkout](features/checkout-and-orders.md) |
+| POST | `/api/orders/place` | Place order: `branch_id`, `type` (`web_delivery`/`web_takeaway`), `payment_method`, `address_id?`, `coupon_id?`, `note?`, optional `Idempotency-Key` header, plus plugin fields (`guest_data`, billing data) | session or guest | [Checkout](features/checkout-and-orders.md) |
 | GET | `/api/orders`, `/api/orders/{orderId}` | Customer's order history / detail | auth | Checkout |
 | POST | `/api/guest-checkout/track` (alias `/api/tenant/guest-checkout/track`) | Guest tracking by `order_number` + `phone` (+ `phone_country_code`), or `order_number` + `token` | public | [Guest checkout](features/guest-checkout.md) |
 | GET | `/api/orders/{orderId}/payment-status` | Stored payment status | order owner | [Payments](features/payments.md) |

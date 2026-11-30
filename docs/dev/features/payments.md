@@ -26,7 +26,7 @@ Lets customers pay by card or mobile wallet through **Paymob** or **Kashier**, a
 
 ### Rules customers notice
 
-- Card/wallet options appear only when the store has online payments enabled.
+- Card/wallet options appear only when the store has online payments enabled, and the server rejects online payment methods with 422 («الدفع الإلكتروني غير متاح حالياً.») whenever online payments are disabled or `payment-processing` is inactive.
 - The order exists (status pending, payment pending) before you pay; a closed payment page leaves it unpaid.
 
 ## How it works
@@ -63,7 +63,7 @@ sequenceDiagram
    Webhook routes are `tenantUngated` (work even if the plugin was deactivated mid-payment) and CSRF-exempt.
 4. **Return page:** [`PaymentController::paymentCallback`](../../../app/Plugins/PaymentProcessing/src/Http/Controllers/PaymentController.php) only reads `payment_status` through [`PaymentCallbackService`](../../../app/Plugins/PaymentProcessing/src/Services/PaymentCallbackService.php) and redirects to the SPA with `status=success|failed|pending`. It never changes state.
 5. **Status/config endpoints:** `payment-status` and `kashier-config` require the caller to own the order: the signed-in user for account orders, or the order id stored in the session's `guest_order_ids` for guest orders ([`AuthorizesOrderPayment`](../../../app/Plugins/PaymentProcessing/src/Http/Requests/Concerns/AuthorizesOrderPayment.php)). For guest orders when `guest-checkout` is active, `payment-status` runs [`OrderPaymentStatusResponseContributor`](../../../app/Plugins/OrderManagement/src/Contracts/OrderPaymentStatusResponseContributor.php) contributions (`order.payment-status.response`) so [`GuestPaymentStatusResponseContributor`](../../../app/Plugins/GuestCheckout/src/Http/Response/GuestPaymentStatusResponseContributor.php) attaches `tracking_token`, and [`resolvePaymentCallbackOrderLink`](../../../resources/js/plugins/payment-processing/api/usePaymentStatus.ts#L88) routes callback order actions to `/orders/track?order_number=...&token=...`.
-6. **COD fee:** [`ApplyCodFeePipe`](../../../app/Plugins/PaymentProcessing/src/Pipelines/Pipes/ApplyCodFeePipe.php) adds `cod_fee` to cash orders. [`PaymentProcessingBootstrapContributor`](../../../app/Plugins/PaymentProcessing/src/Bootstrap/PaymentProcessingBootstrapContributor.php) exposes `cod_fee` and `online_payments_enabled` to the storefront.
+6. **COD fee & availability:** [`ApplyCodFeePipe`](../../../app/Plugins/PaymentProcessing/src/Pipelines/Pipes/ApplyCodFeePipe.php) adds `cod_fee` to cash orders. [`PaymentProcessingBootstrapContributor`](../../../app/Plugins/PaymentProcessing/src/Bootstrap/PaymentProcessingBootstrapContributor.php) exposes `cod_fee` and `online_payments_enabled` to the storefront. [`PaymentProcessingOnlineAvailability`](../../../app/Plugins/PaymentProcessing/src/Services/PaymentProcessingOnlineAvailability.php) implements [`OnlinePaymentAvailability`](../../../app/Plugins/OrderManagement/src/Contracts/OnlinePaymentAvailability.php) (tag `order.payment.availability`) so `OrderManagement` rejects online payment methods in [`PlaceOrderRequest`](../../../app/Plugins/OrderManagement/src/Http/Requests/PlaceOrderRequest.php) and [`ValidateOnlinePaymentAvailablePipe`](../../../app/Plugins/OrderManagement/src/Pipelines/Pipes/Validation/ValidateOnlinePaymentAvailablePipe.php) when `online_payments_enabled` is false or the plugin is inactive.
 
 ### Asynchronous and failure paths
 
@@ -88,7 +88,7 @@ See [Data model › Payment status](../data-model.md#payment-status).
 
 | Setting | Effect | Default |
 | --- | --- | --- |
-| `online_payments_enabled` | Show card/wallet options | true |
+| `online_payments_enabled` | Show card/wallet options and allow online payment methods at checkout | true |
 | `active_payment_gateway` | `paymob` or `kashier` | `paymob` |
 | `paymob_base_url`, `paymob_secret_key`, `paymob_public_key`, `paymob_integration_ids`, `paymob_hmac_secret`, `paymob_currency`, `paymob_mode` | Paymob credentials | base URL, `EGP`, `test` |
 | `kashier_merchant_id`, `kashier_api_key`, `kashier_secret_key`, `kashier_mode`, `kashier_currency`, `kashier_allowed_methods` | Kashier credentials | `test`, `EGP`, `card` |

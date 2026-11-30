@@ -14,6 +14,7 @@ use App\Plugins\OrderManagement\src\Pipelines\Pipes\Pricing\CalculateTaxPipe;
 use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateBranchActivePipe;
 use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateCartNotEmptyPipe;
 use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateMinimumOrderPipe;
+use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateOnlinePaymentAvailablePipe;
 use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateProductsActivePipe;
 use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateStoreOpenPipe;
 use App\Plugins\OrderManagement\src\Pipelines\Pipes\Validation\ValidateUserAuthenticatedPipe;
@@ -26,6 +27,7 @@ final class OrderManagementPlugin extends AbstractTenantPlugin
 
         // Register core validation pipes
         $registry->registerValidationPipe(ValidateCartNotEmptyPipe::class, 100);
+        $registry->registerValidationPipe(ValidateOnlinePaymentAvailablePipe::class, 125);
         $registry->registerValidationPipe(ValidateBranchActivePipe::class, 150);
         $registry->registerValidationPipe(ValidateProductsActivePipe::class, 200);
         $registry->registerValidationPipe(ValidateMinimumOrderPipe::class, 250);

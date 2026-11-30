@@ -28,6 +28,25 @@ const CHECKOUT_ERROR_KEYS = new Set([
     "required",
 ]);
 
+function generateIdempotencyKey(): string {
+    if (typeof globalThis !== "undefined" && typeof globalThis.crypto?.randomUUID === "function") {
+        return globalThis.crypto.randomUUID();
+    }
+    if (typeof globalThis !== "undefined" && typeof globalThis.crypto?.getRandomValues === "function") {
+        const bytes = new Uint8Array(16);
+        globalThis.crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+    });
+}
+
 // Checkout Components (Colocated within respective theme plugin directories)
 import EmptyCart from "@/themes/default/plugins/cart-engine/components/EmptyCart";
 import OrderTypeSelection from "@/themes/default/plugins/order-management/components/OrderTypeSelection";
@@ -110,6 +129,8 @@ export default function Checkout({
     const savedGuestData = getSavedGuestData();
 
     const lastCartSignatureRef = useRef<string | null>(null);
+    const isSubmittingRef = useRef(false);
+    const idempotencyKeyRef = useRef<string | null>(null);
 
     useEffect(() => {
         if (!cart?.items || cart.items.length === 0) return;
@@ -123,6 +144,7 @@ export default function Checkout({
         }
 
         lastCartSignatureRef.current = signature;
+        idempotencyKeyRef.current = null;
 
         const items = cart.items.map((i) => cartItemToCommerceItem(i));
 
@@ -394,6 +416,10 @@ export default function Checkout({
     };
 
     const handlePlaceOrder = async () => {
+        if (isSubmittingRef.current || isSubmitting || placeOrderMutation.isPending) {
+            return;
+        }
+
         const validationErrors: Record<string, string> = {};
 
         if (!data.branch_id) {
@@ -442,7 +468,9 @@ export default function Checkout({
             return;
         }
 
+        isSubmittingRef.current = true;
         setIsSubmitting(true);
+        let redirectingExternally = false;
 
         try {
             if (isAuthenticated) {
@@ -486,7 +514,17 @@ export default function Checkout({
                 guest_data: is_guest ? data.guest_data : null,
             };
 
-            const orderData = await placeOrderMutation.mutateAsync(payload as any);
+            if (!idempotencyKeyRef.current) {
+                idempotencyKeyRef.current = generateIdempotencyKey();
+            }
+            const idempotencyKey = idempotencyKeyRef.current;
+
+            const orderData = await placeOrderMutation.mutateAsync({
+                payload: payload as any,
+                idempotencyKey,
+            });
+
+            idempotencyKeyRef.current = null;
 
             // Save guest data to localStorage for future orders
             saveGuestDataToLocalStorage();
@@ -495,6 +533,7 @@ export default function Checkout({
 
             if (requires_payment && checkout_url) {
                 // Redirect to external payment gateway
+                redirectingExternally = true;
                 window.location.href = checkout_url;
             } else if (tracking_token) {
                 navigate(`/orders/track?order_number=${encodeURIComponent(order_number)}&token=${encodeURIComponent(tracking_token)}`);
@@ -503,6 +542,12 @@ export default function Checkout({
             }
         } catch (error: any) {
             console.error("Order placement error:", error);
+
+            const status = error.response?.status;
+            if (status && status >= 400 && status < 500) {
+                // Validation or business-rule error: next submit starts a fresh checkout attempt.
+                idempotencyKeyRef.current = null;
+            }
 
             if (error.response?.data?.errors) {
                 handleServerErrors(error.response.data.errors, error.response.data.message);
@@ -514,7 +559,10 @@ export default function Checkout({
                 toast.error(t('checkoutUnconfirmed'));
             }
         } finally {
-            setIsSubmitting(false);
+            if (!redirectingExternally) {
+                isSubmittingRef.current = false;
+                setIsSubmitting(false);
+            }
         }
     };
 
@@ -683,7 +731,7 @@ export default function Checkout({
                             discount={discount}
                             totalAmount={totalAmount}
                             appliedCoupon={appliedCoupon}
-                            isSubmitting={isSubmitting}
+                            isSubmitting={isSubmitting || placeOrderMutation.isPending}
                             onPlaceOrder={handlePlaceOrder}
                             orderType={data.type}
                             hasAddressSelected={is_guest ? Boolean(data.guest_data?.area_id) : Boolean(data.address_id || (addresses.length === 0 && addressDraft.area_id))}
