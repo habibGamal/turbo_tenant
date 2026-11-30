@@ -6,6 +6,7 @@ namespace App\Plugins\PosIntegration\src\Services\POS;
 
 use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\PosIntegration\src\Exceptions\PosBranchUnreachable;
+use App\Plugins\PosIntegration\src\Exceptions\PosDeliveryBlocked;
 use App\Plugins\PosIntegration\src\Exceptions\PosDeliveryOutcomeUnknown;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\POSApiClientInterface;
 use App\Support\Network\InvalidEndpointException;
@@ -28,6 +29,8 @@ final class POSApiClient implements POSApiClientInterface
 
     private const SEND_ORDER_FAILURE = 'لا يمكن التواصل مع الفرع في الوقت الحالي';
 
+    private const WRONG_KEY_FAILURE = 'مفتاح الربط مع نقطة البيع غير صحيح.';
+
     public function __construct(
         private readonly PublicEndpointGuard $endpointGuard = new PublicEndpointGuard()
     ) {}
@@ -46,6 +49,8 @@ final class POSApiClient implements POSApiClientInterface
         } catch (Exception $e) {
             throw new PosBranchUnreachable($e->getMessage(), (int) $e->getCode(), $e);
         }
+
+        $this->failOnRejectedKey($response);
 
         $data = $response->json();
 
@@ -70,6 +75,8 @@ final class POSApiClient implements POSApiClientInterface
         } catch (Exception $e) {
             throw new PosBranchUnreachable($e->getMessage(), (int) $e->getCode(), $e);
         }
+
+        $this->failOnRejectedKey($response);
 
         if (! $response->successful()) {
             throw new PosBranchUnreachable(self::CAN_ACCEPT_FAILURE);
@@ -103,6 +110,8 @@ final class POSApiClient implements POSApiClientInterface
 
             throw $e;
         }
+
+        $this->failOnRejectedKey($response);
 
         $data = $response->json() ?? [];
 
@@ -174,6 +183,19 @@ final class POSApiClient implements POSApiClientInterface
             Log::error('POS request failed', $logContext);
 
             throw new Exception($failureMessage, 0, $e);
+        }
+    }
+
+    /**
+     * A 401/403 means the branch key is wrong: retrying cannot fix it, so the
+     * delivery fails at once with a reason the admin can act on.
+     *
+     * @throws PosDeliveryBlocked
+     */
+    private function failOnRejectedKey(Response $response): void
+    {
+        if (in_array($response->status(), [401, 403], true)) {
+            throw new PosDeliveryBlocked(self::WRONG_KEY_FAILURE);
         }
     }
 

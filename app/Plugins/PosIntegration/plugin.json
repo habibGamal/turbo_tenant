@@ -10,12 +10,14 @@
         "order-management",
         "catalog-products",
         "locations-delivery",
-        "store-settings"
+        "store-settings",
+        "cart-engine"
     ],
     "providers": [
         "App\\Plugins\\PosIntegration\\PosIntegrationServiceProvider"
     ],
     "filament": "App\\Plugins\\PosIntegration\\src\\Filament\\PosIntegrationFilamentPlugin",
+    "plugin": "App\\Plugins\\PosIntegration\\PosIntegrationPlugin",
     "listeners": {
         "App\\Plugins\\OrderManagement\\src\\Events\\OrderCreated": [
             "App\\Plugins\\PosIntegration\\src\\Listeners\\SendOrderToPosListener@handleOrderCreated"

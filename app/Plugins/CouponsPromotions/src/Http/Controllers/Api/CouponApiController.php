@@ -32,8 +32,8 @@ final class CouponApiController extends Controller
         $coupon = $this->couponService->findByCode($code);
 
         if (! $coupon) {
-            return ApiResponse::error('Invalid coupon code', 422, [
-                'code' => ['Invalid coupon code'],
+            return ApiResponse::error((string) __('coupons-promotions::messages.invalid_code'), 422, [
+                'code' => [(string) __('coupons-promotions::messages.invalid_code')],
             ]);
         }
 

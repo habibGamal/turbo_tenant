@@ -399,3 +399,49 @@ describe('Branch - POS API key storage', function () {
             ->and($branch->toArray())->not->toHaveKey('pos_api_key');
     });
 });
+
+describe('POSApiClient - wrong POS key (401/403)', function () {
+    it('fails can-accept-order at once without retry when the POS rejects the key', function (int $status) {
+        $branch = Branch::factory()->make(['link' => 'https://pos.example.com']);
+
+        Http::fake([
+            'https://pos.example.com/api/can-accept-order' => Http::response(['message' => 'Unauthorized'], $status),
+        ]);
+
+        expect(fn () => $this->client->canAcceptOrder($branch))
+            ->toThrow(App\Plugins\PosIntegration\src\Exceptions\PosDeliveryBlocked::class, 'مفتاح الربط مع نقطة البيع غير صحيح.');
+    })->with([401, 403]);
+
+    it('fails get-shift-id at once when the POS rejects the key', function () {
+        $branch = Branch::factory()->make(['link' => 'https://pos.example.com']);
+
+        Http::fake([
+            'https://pos.example.com/api/get-shift-id' => Http::response([], 401),
+        ]);
+
+        expect(fn () => $this->client->getShiftId($branch))
+            ->toThrow(App\Plugins\PosIntegration\src\Exceptions\PosDeliveryBlocked::class, 'مفتاح الربط مع نقطة البيع غير صحيح.');
+    });
+
+    it('fails place-order at once when the POS rejects the key', function () {
+        $branch = Branch::factory()->make(['link' => 'https://pos.example.com']);
+
+        Http::fake([
+            'https://pos.example.com/api/web-orders/place-order' => Http::response([], 401),
+        ]);
+
+        expect(fn () => $this->client->sendOrder($branch, ['orderNumber' => 'ORD-1']))
+            ->toThrow(App\Plugins\PosIntegration\src\Exceptions\PosDeliveryBlocked::class, 'مفتاح الربط مع نقطة البيع غير صحيح.');
+    });
+
+    it('keeps treating 5xx on can-accept-order as unreachable (retried)', function () {
+        $branch = Branch::factory()->make(['link' => 'https://pos.example.com']);
+
+        Http::fake([
+            'https://pos.example.com/api/can-accept-order' => Http::response([], 503),
+        ]);
+
+        expect(fn () => $this->client->canAcceptOrder($branch))
+            ->toThrow(App\Plugins\PosIntegration\src\Exceptions\PosBranchUnreachable::class);
+    });
+});

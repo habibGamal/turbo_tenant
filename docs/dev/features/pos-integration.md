@@ -26,6 +26,8 @@ Sends online orders to the branch's point-of-sale system, tracks every delivery 
 2. Open an order: the delivery panel shows state, attempt/failure counts, queued/latest/next/sent times, latest error and who requested it; an attempts table holds history.
 3. Actions: **إرسال لنقطة البيع** (send to POS) / **إعادة الإرسال لنقطة البيع** (resend), and **تسجيل نتيجة التحقق مع الفرع** (record branch verification result) for uncertain deliveries: call the branch, then record received / not received with **تفاصيل التحقق مع الفرع** (evidence). Not received enables a new retry.
 
+Unlinked products: once the store maps any product to the POS, a product with no POS link cannot be added to the cart (422 «هذا المنتج غير متاح حالياً.») and checkout re-checks every line for the chosen branch ([`PosLinkChecker`](../../../app/Plugins/PosIntegration/src/Services/PosLinkChecker.php), cart contribution `cart-engine.product-availability`, validation pipe `ValidatePosLinkedLinesPipe` at priority 220). A variant uses its own link or the product's; a branch-only link counts only for that branch; packages need a package link or linked components; unmapped extras are still allowed (they travel as notes). The dashboard widget **منتجات غير مربوطة بنقطة البيع** lists active products without a link.
+
 Manual actions require an admin and an active POS plugin. They are refused, with the reason shown, for cancelled/completed orders (لا يمكن إرسال طلب ملغي أو مكتمل), non-web orders, refunded payments, online orders not yet paid (بانتظار تأكيد سداد الطلب), and orders without a valid branch ([`OrderDeliveryEligibility`](../../../app/Plugins/PosIntegration/src/Services/OrderDeliveryEligibility.php)).
 
 ## How it works
@@ -131,6 +133,8 @@ stateDiagram-v2
 | Orders stay `queued` | No worker on the central `jobs` table | `jobs` rows with queue `default`; worker process | Start `queue:work` |
 | `retry_wait` repeatedly | POS unreachable or erroring | `long_retry_round` (1..5), `next_retry_at`, latest error in delivery panel | Wait for scheduled 24h retry (1h, 2h, 4h, 8h, 9h) or fix POS/network and click **إعادة الإرسال الآن** |
 | `failed` with missing product | Item not mapped for that branch | Failure reason | Map the product/variant/add-on, then resend |
+| `failed` at once with «مفتاح الربط مع نقطة البيع غير صحيح.» | The POS answered 401/403: the branch POS key is wrong | Branch form, POS API key | Fix the key, then **إعادة الإرسال لنقطة البيع**. A wrong key is not retried for 24 hours any more |
+| Customer sees «هذا المنتج غير متاح حالياً.» | Product has no POS link | Dashboard widget **منتجات غير مربوطة بنقطة البيع** | Link the product to a POS item |
 | `needs_verification` | Uncertain outcome after POST | Attempts table | Call the branch; record the result. Do not resend before confirming |
 | Overdue warning (> 5 min) | Worker killed mid-send or queue stalled | Worker logs | Verify with branch, then record result |
 | POS URL rejected | Private/loopback address blocked | Log from endpoint guard | Use a public URL, or `NETWORK_ALLOW_PRIVATE_HOSTS=true` locally |
@@ -141,6 +145,7 @@ stateDiagram-v2
 
 ## History
 
+- Unreleased: a wrong branch key (POS 401/403) fails the delivery at once instead of retrying for 24 hours; unlinked products are blocked from the cart and checkout, with a dashboard widget.
 - Unreleased (working tree): delivery tracking tables, attempt history, verification flow, failed-orders widget.
 - 2026-10: POS contract fixes (place-order response handling, doc-valid payment methods, Scenario B orders marked failed), authenticated status callbacks, guarded branch endpoints.
 - 2026-03: longer job backoff and more retries.

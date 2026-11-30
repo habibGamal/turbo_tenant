@@ -70,7 +70,8 @@ final class CartService implements CartServiceInterface
         string $quantity,
         array $extras = [],
         ?int $weightOptionValueId = null,
-        int $weightMultiplier = 1
+        int $weightMultiplier = 1,
+        ?string $notes = null
     ): array {
         $this->validator->validateOptions($productId, $variantId, $weightOptionValueId, $extras);
 
@@ -83,7 +84,8 @@ final class CartService implements CartServiceInterface
             quantity: $quantity,
             extras: $extras,
             weightOptionValueId: $weightOptionValueId,
-            weightMultiplier: $weightMultiplier
+            weightMultiplier: $weightMultiplier,
+            notes: $notes
         );
 
         return $this->getLines($user);

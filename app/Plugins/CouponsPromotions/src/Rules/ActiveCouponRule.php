@@ -12,7 +12,7 @@ final class ActiveCouponRule implements CouponRule
     public function check(Coupon $coupon, CouponContext $context): ?string
     {
         if (! $coupon->is_active) {
-            return 'This coupon is not active';
+            return (string) __('coupons-promotions::messages.not_active');
         }
 
         return null;

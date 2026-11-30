@@ -5,7 +5,13 @@ The project has no release tags; history is grouped by month from the git log on
 
 ## [Unreleased]
 
+### Fixed
+- A wrong branch POS key (POS answers 401/403) now fails the delivery at once with «مفتاح الربط مع نقطة البيع غير صحيح.» instead of being retried for 24 hours ([docs](docs/dev/features/pos-integration.md)).
+- Coupon error messages are translated on the server (Arabic and English) and follow the storefront language sent as `Accept-Language`, so «coupon used up» and «minimum order» no longer reach Arabic customers in English ([docs](docs/dev/features/coupons.md)).
+- The cart API keeps `notes` on regular products; they reach the order item and the POS ([docs](docs/dev/features/cart.md)).
+
 ### Added
+- Products with no POS link are blocked from the cart and from checkout once the store maps products to the POS, with a dashboard widget «منتجات غير مربوطة بنقطة البيع» ([docs](docs/dev/features/pos-integration.md)).
 - Shared docs theme check: `scripts/docs-theme.sh` (verify / lock / pull) and `docs/.vitepress/theme.lock` keep the theme identical across the POS, website and platform docs; `docs-check.sh` fails when they differ. The style guide explains how to run the three sites together.
 - POS 24-hour delayed retries for unreachable branch POS systems (`PosRetrySchedule`, `1h, 2h, 4h, 8h, 9h` after each 5-attempt quick round), including idempotent replay of `PosDeliveryOutcomeUnknown` (connection errors and POS 5xx) with the stable order `idempotencyKey`, new `PosIntegration` tenant migration adding `long_retry_round` and `unreachable_since` to `order_pos_deliveries`, and Filament delivery progress («إعادة المحاولة المؤجلة X من 5») plus immediate «إعادة الإرسال الآن» action while waiting ([docs](docs/dev/features/pos-integration.md)).
 - Shared VitePress docs theme and six-section layout (`start/`, `guide/`, `admin/`, `integrations/`, `dev/`, `dev/ops/`): Arabic store admin guide as the default `/` locale with generated glossary (`docs/start/glossary.md`) and Arabic integration how-to pages (`docs/integrations/`), English developer handbook under `docs/dev/`, `DOCS_PUBLIC=1` public-only build mode, client-side redirects for legacy `/ar/` and English URLs, shared `docs/dev/style-guide.md`, and updated `scripts/docs-check.sh` dialect/build checks.

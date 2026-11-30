@@ -113,6 +113,10 @@ No store settings. Activate after cart-engine, order-management, catalog-product
 - Browser: [coupons-promotions.live.spec.ts](../../../tests/e2e/plugins/coupons-promotions.live.spec.ts).
 - Manual smoke test: 10% coupon limited to one category; cart with items inside and outside the category → discount equals 10% of the in-category subtotal.
 
+## Messages and language
+
+Coupon errors come from the plugin's translation files (`app/Plugins/CouponsPromotions/lang/{ar,en}/messages.php`, namespace `coupons-promotions::messages`). The storefront sends its current language as `Accept-Language` on every API call and `SetStorefrontLocale` switches the locale for `api/*` requests, so an Arabic storefront gets «انتهت صلاحية هذا الكوبون.», «تم الوصول إلى الحد الأقصى لاستخدام هذا الكوبون.», «الحد الأدنى لإجمالي الطلب لاستخدام هذا الكوبون هو 500 ج.م.» and so on directly from the API. API clients that send no header keep English.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Check | Fix |
@@ -125,6 +129,7 @@ No store settings. Activate after cart-engine, order-management, catalog-product
 
 ## History
 
+- Unreleased: coupon messages are translated on the server (Arabic and English) and follow the storefront language.
 - Unreleased (working tree): line-type targeting (packages).
 - 2026-10: checkout pipeline integration, usage release on payment failure.
 - 2025-11: coupons with conditions.

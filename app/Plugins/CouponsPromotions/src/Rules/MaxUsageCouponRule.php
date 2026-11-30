@@ -12,7 +12,7 @@ final class MaxUsageCouponRule implements CouponRule
     public function check(Coupon $coupon, CouponContext $context): ?string
     {
         if ($coupon->max_usage !== null && $coupon->usage_count >= $coupon->max_usage) {
-            return 'This coupon has reached its maximum usage limit';
+            return (string) __('coupons-promotions::messages.max_usage_reached');
         }
 
         return null;

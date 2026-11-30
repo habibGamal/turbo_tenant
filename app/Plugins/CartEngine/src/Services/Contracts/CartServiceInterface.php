@@ -35,7 +35,8 @@ interface CartServiceInterface
         string $quantity,
         array $extras = [],
         ?int $weightOptionValueId = null,
-        int $weightMultiplier = 1
+        int $weightMultiplier = 1,
+        ?string $notes = null
     ): array;
 
     /**

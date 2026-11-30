@@ -20,7 +20,7 @@ final class TimeRestrictionsCouponRule implements CouponRule
         $validDays = $conditions['valid_days'] ?? null;
         if ($validDays !== null && is_array($validDays) && ! empty($validDays)) {
             if (! in_array($now->dayOfWeek, $validDays)) {
-                return 'This coupon is not valid at this time';
+                return (string) __('coupons-promotions::messages.not_valid_now');
             }
         }
 
@@ -32,7 +32,7 @@ final class TimeRestrictionsCouponRule implements CouponRule
         if ($startTime !== null && $endTime !== null) {
             $window = TimeWindow::fromStrings((string) $startTime, (string) $endTime);
             if (! $window->contains($now)) {
-                return 'This coupon is not valid at this time';
+                return (string) __('coupons-promotions::messages.not_valid_now');
             }
         }
 

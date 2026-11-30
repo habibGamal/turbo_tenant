@@ -17,7 +17,7 @@ final class MaxOrderTotalCouponRule implements CouponRule
             // Decision: Maximum order total checks against the full cart subtotal ($context->subtotal),
             // because the order total stays the order total regardless of line eligibility.
             if ($context->subtotal > (float) $conditions['max_order_total']) {
-                return "Maximum order total of {$conditions['max_order_total']} exceeded";
+                return (string) __('coupons-promotions::messages.max_order_total', ['amount' => (string) $conditions['max_order_total']]);
             }
         }
 

@@ -13,7 +13,7 @@ final class ExpiryCouponRule implements CouponRule
     public function check(Coupon $coupon, CouponContext $context): ?string
     {
         if ($coupon->expiry_date && Carbon::parse($coupon->expiry_date)->isPast()) {
-            return 'This coupon has expired';
+            return (string) __('coupons-promotions::messages.expired');
         }
 
         return null;

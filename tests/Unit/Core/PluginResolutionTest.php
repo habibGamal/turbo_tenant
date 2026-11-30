@@ -12,6 +12,7 @@ use App\Plugins\CouponsPromotions\CouponsPromotionsPlugin;
 use App\Plugins\GuestCheckout\GuestCheckoutPlugin;
 use App\Plugins\OrderManagement\OrderManagementPlugin;
 use App\Plugins\PaymentProcessing\PaymentProcessingPlugin;
+use App\Plugins\PosIntegration\PosIntegrationPlugin;
 use App\Plugins\SampleGreeting\SampleGreetingPlugin;
 use ReflectionClass;
 use RuntimeException;
@@ -32,7 +33,6 @@ final class PluginResolutionTest extends TestCase
             'hero-banners',
             'locations-delivery',
             'media-optimizer',
-            'pos-integration',
             'product-reviews',
             'push-notifications',
             'store-settings',
@@ -57,6 +57,7 @@ final class PluginResolutionTest extends TestCase
             'guest-checkout',
             'order-management',
             'payment-processing',
+            'pos-integration',
             'sample-greeting',
         ];
 
@@ -78,6 +79,7 @@ final class PluginResolutionTest extends TestCase
             GuestCheckoutPlugin::class,
             OrderManagementPlugin::class,
             PaymentProcessingPlugin::class,
+            PosIntegrationPlugin::class,
             SampleGreetingPlugin::class,
         ];
 
