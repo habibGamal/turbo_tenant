@@ -12,6 +12,7 @@ Several features only work when a queue worker and the scheduler are running. Th
 | Push notifications | [`SendOrderStatusNotificationJob`](../../../app/Plugins/PushNotifications/src/Jobs/SendOrderStatusNotificationJob.php), [`SendBulkNotificationJob`](../../../app/Plugins/PushNotifications/src/Jobs/SendBulkNotificationJob.php) | `database` | No order or campaign pushes |
 | Store setup after creation | [`SetupTenantJob`](../../../app/Jobs/SetupTenantJob.php) | `database` | Store folders / manifest missing |
 | Scheduled campaigns | `notifications:send-scheduled` every minute ([routes/console.php](../../../routes/console.php)) | scheduler | Scheduled campaigns never go out |
+| Payment reconciliation | `payments:reconcile` every 5 minutes ([routes/console.php](../../../routes/console.php)) | scheduler | Lost Paymob webhooks are never recovered automatically |
 
 All jobs are written to **one `jobs` table in the central database**, even though they are dispatched inside a tenant request. Each job re-initializes its tenant when it runs.
 

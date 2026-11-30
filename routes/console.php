@@ -12,3 +12,6 @@ Artisan::command('inspire', function () {
 
 // Schedule command to send scheduled bulk notifications every minute
 Schedule::command('notifications:send-scheduled')->everyMinute();
+
+// Reconcile pending online payments against Paymob every 5 minutes (recovery for lost webhooks)
+Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Plugins\OrderManagement\src\Filament\Resources\Orders\Pages;
 
 use App\Core\Contracts\SettingsRepository;
+use App\Core\Plugins\Services\PluginContributions;
+use App\Plugins\OrderManagement\src\Contracts\OrderViewHeaderActionContributor;
 use App\Plugins\OrderManagement\src\Enums\OrderStatus;
 use App\Plugins\OrderManagement\src\Filament\Resources\Orders\OrderResource;
 use App\Plugins\OrderManagement\src\Models\Order;
@@ -35,6 +37,17 @@ final class ViewOrder extends ViewRecord
             false
         );
 
+        $contributedActions = [];
+        if (tenant() !== null) {
+            foreach (app(PluginContributions::class)->active('admin.page.order-management.view-order.actions') as $contributor) {
+                if ($contributor instanceof OrderViewHeaderActionContributor) {
+                    foreach ($contributor->actions() as $action) {
+                        $contributedActions[] = $action;
+                    }
+                }
+            }
+        }
+
         return [
             Action::make('updateStatus')
                 ->label('تحديث حالة الطلب (يدوي)')
@@ -59,6 +72,8 @@ final class ViewOrder extends ViewRecord
                         ->success()
                         ->send();
                 }),
+
+            ...$contributedActions,
 
             OrderDeliveryActions::send(),
             OrderDeliveryActions::send(retry: true),

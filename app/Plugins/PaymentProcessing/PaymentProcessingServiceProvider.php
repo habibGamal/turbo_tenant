@@ -6,13 +6,16 @@ namespace App\Plugins\PaymentProcessing;
 
 use App\Core\Contracts\SettingsRepository;
 use App\Plugins\OrderManagement\src\Contracts\PaymentInitiator;
+use App\Plugins\PaymentProcessing\src\Console\Commands\ReconcilePendingPaymentsCommand;
 use App\Plugins\PaymentProcessing\src\Contracts\PaymentCallbackServiceInterface;
 use App\Plugins\PaymentProcessing\src\Contracts\PaymentGatewayInterface;
 use App\Plugins\PaymentProcessing\src\Contracts\PaymentWebhookServiceInterface;
 use App\Plugins\PaymentProcessing\src\DTOs\PaymentProcessingConfig;
+use App\Plugins\PaymentProcessing\src\Filament\Contributors\PaymobCheckPaymentActionContributor;
 use App\Plugins\PaymentProcessing\src\Services\GatewayRegistry;
 use App\Plugins\PaymentProcessing\src\Services\KashierService;
 use App\Plugins\PaymentProcessing\src\Services\PaymentCallbackService;
+use App\Plugins\PaymentProcessing\src\Services\PaymentInquiryService;
 use App\Plugins\PaymentProcessing\src\Services\PaymentWebhookService;
 use App\Plugins\PaymentProcessing\src\Services\PaymobService;
 use App\Plugins\PaymentProcessing\src\Settings\PaymentSettingKey;
@@ -22,6 +25,11 @@ final class PaymentProcessingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                ReconcilePendingPaymentsCommand::class,
+            ]);
+        }
         // 1. Composition Root: Bind typed Config DTO
         $this->app->singleton(PaymentProcessingConfig::class, function ($app) {
             $settings = $app->make(SettingsRepository::class);
@@ -72,7 +80,8 @@ final class PaymentProcessingServiceProvider extends ServiceProvider
             return $app->make(GatewayRegistry::class)->active();
         });
 
-        // 3. Callback and Webhook services
+        // 3. Callback, Inquiry and Webhook services
+        $this->app->bind(PaymentInquiryService::class);
         $this->app->bind(PaymentCallbackService::class);
         $this->app->bind(PaymentWebhookService::class);
 
@@ -83,6 +92,9 @@ final class PaymentProcessingServiceProvider extends ServiceProvider
 
         $this->app->singleton(src\Services\PaymentProcessingOnlineAvailability::class);
         $this->app->tag([src\Services\PaymentProcessingOnlineAvailability::class], 'order.payment.availability');
+
+        $this->app->singleton(PaymobCheckPaymentActionContributor::class);
+        $this->app->tag([PaymobCheckPaymentActionContributor::class], 'admin.page.order-management.view-order.actions');
 
         $this->app->singleton(src\Settings\PaymentSettingsSection::class);
         $this->app->tag([src\Settings\PaymentSettingsSection::class], 'store-settings.sections');
