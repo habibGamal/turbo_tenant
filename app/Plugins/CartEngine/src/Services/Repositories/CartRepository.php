@@ -53,15 +53,17 @@ final class CartRepository implements CartRepositoryInterface
         string $quantity,
         array $extras = [],
         ?int $weightOptionValueId = null,
-        int $weightMultiplier = 1
+        int $weightMultiplier = 1,
+        ?string $notes = null
     ): CartItem {
-        return DB::transaction(function () use ($cart, $productId, $variantId, $quantity, $extras, $weightOptionValueId, $weightMultiplier) {
+        return DB::transaction(function () use ($cart, $productId, $variantId, $quantity, $extras, $weightOptionValueId, $weightMultiplier, $notes) {
             if (empty($extras)) {
                 $existingItem = CartItem::where('cart_id', $cart->id)
                     ->where('line_type', 'product')
                     ->where('product_id', $productId)
                     ->where('variant_id', $variantId)
                     ->where('weight_option_value_id', $weightOptionValueId)
+                    ->when($notes === null, fn ($query) => $query->whereNull('notes'), fn ($query) => $query->where('notes', $notes))
                     ->doesntHave('extras')
                     ->first();
 
@@ -84,6 +86,7 @@ final class CartRepository implements CartRepositoryInterface
                 'weight_option_value_id' => $weightOptionValueId,
                 'quantity' => $quantity,
                 'weight_multiplier' => $weightMultiplier,
+                'notes' => $notes,
             ]);
 
             if (! empty($extras)) {

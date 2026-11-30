@@ -17,7 +17,7 @@ final class ShippingLocationCouponRule implements CouponRule
         $applicableGovernorates = $conditions['shipping']['applicable_governorates'] ?? [];
         if (! empty($applicableGovernorates) && $context->governorateId !== null) {
             if (! in_array($context->governorateId, $applicableGovernorates)) {
-                return 'This coupon is not available for your delivery location';
+                return (string) __('coupons-promotions::messages.location_not_available');
             }
         }
 
@@ -25,7 +25,7 @@ final class ShippingLocationCouponRule implements CouponRule
         $applicableAreas = $conditions['shipping']['applicable_areas'] ?? [];
         if (! empty($applicableAreas) && $context->areaId !== null) {
             if (! in_array($context->areaId, $applicableAreas)) {
-                return 'This coupon is not available for your delivery location';
+                return (string) __('coupons-promotions::messages.location_not_available');
             }
         }
 

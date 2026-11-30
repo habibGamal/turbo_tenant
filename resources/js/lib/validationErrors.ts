@@ -21,6 +21,10 @@ const ARABIC_ERROR_MAP: Record<string, string> = {
     "Invalid coupon code": "رمز الكوبون غير صالح.",
     "This coupon has expired": "انتهت صلاحية هذا الكوبون.",
     "Coupon usage limit reached": "تم الوصول إلى الحد الأقصى لاستخدام هذا الكوبون.",
+    "This coupon has reached its maximum usage limit": "تم الوصول إلى الحد الأقصى لاستخدام هذا الكوبون.",
+    "This coupon is not active": "هذا الكوبون غير مفعّل.",
+    "This coupon is not applicable to items in your cart": "هذا الكوبون لا ينطبق على أصناف سلتك.",
+    "This coupon is not available for your delivery location": "هذا الكوبون غير متاح لمنطقة التوصيل المختارة.",
     "This coupon is not valid at this time": "هذا الكوبون غير صالح في هذا الوقت.",
 };
 

@@ -34,6 +34,9 @@ final class PosIntegrationServiceProvider extends ServiceProvider
         $this->app->singleton(src\Settings\PosSettingsSection::class);
         $this->app->tag([src\Settings\PosSettingsSection::class], 'store-settings.sections');
 
+        // Products with no POS link cannot be added to the cart (ADR 0003).
+        $this->app->tag([src\Cart\PosLinkedProductAvailability::class], 'cart-engine.product-availability');
+
         // Plugin domain bindings
         $this->app->singleton(
             src\Services\POS\Contracts\POSApiClientInterface::class,

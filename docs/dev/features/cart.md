@@ -97,6 +97,7 @@ No settings. Activate after `catalog-products`. Visitor carts rely on the sessio
 
 ## History
 
+- Unreleased: `POST /api/cart/items` keeps `notes` on regular products (up to 500 characters); the same product with different notes is a separate line, and the note reaches the order item and the POS line. A product the POS cannot see is refused when the pos-integration plugin is in use (see [POS integration](pos-integration.md)).
 - Unreleased (working tree): composite cart lines (packages) via line-type handlers.
 - 2026-10: cart moved into the cart-engine plugin.
 - 2026-03: availability checks.

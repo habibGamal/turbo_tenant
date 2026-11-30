@@ -17,7 +17,7 @@ final class MinOrderTotalCouponRule implements CouponRule
             // Decision: Minimum order total checks against the full cart subtotal ($context->subtotal),
             // because the order total stays the order total regardless of line eligibility.
             if ($context->subtotal < (float) $conditions['min_order_total']) {
-                return "Minimum order total of {$conditions['min_order_total']} required";
+                return (string) __('coupons-promotions::messages.min_order_total', ['amount' => (string) $conditions['min_order_total']]);
             }
         }
 

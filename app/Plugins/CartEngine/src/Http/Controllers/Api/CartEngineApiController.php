@@ -59,7 +59,8 @@ final class CartEngineApiController extends Controller
             (string) $validated['quantity'],
             $validated['extras'] ?? [],
             isset($validated['weight_option_value_id']) ? (int) $validated['weight_option_value_id'] : null,
-            isset($validated['weight_multiplier']) ? (int) $validated['weight_multiplier'] : 1
+            isset($validated['weight_multiplier']) ? (int) $validated['weight_multiplier'] : 1,
+            isset($validated['notes']) && $validated['notes'] !== '' ? (string) $validated['notes'] : null
         );
 
         return ApiResponse::success(new CartResource($lines), 'Item added to cart successfully', 201);

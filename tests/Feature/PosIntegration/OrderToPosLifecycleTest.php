@@ -395,6 +395,25 @@ describe('SendOrderToPosJob Lifecycle', function () {
         Http::assertSentCount(1);
     });
 
+    it('fails at once with the wrong-key reason when the POS rejects the branch key', function (int $status) {
+        $order = PosOrderFixture::createDocExampleOrder();
+
+        Http::fake([
+            'https://pos.example.com/api/can-accept-order' => Http::response(['message' => 'Unauthorized'], $status),
+        ]);
+
+        $job = (new SendOrderToPosJob($order))->withFakeQueueInteractions();
+
+        app()->call([$job, 'handle']);
+
+        $fresh = $order->fresh();
+        expect($fresh->pos_status)->toBe(OrderPosStatus::FAILED)
+            ->and($fresh->pos_failure_reason)->toBe('مفتاح الربط مع نقطة البيع غير صحيح.');
+        $job->assertNotReleased();
+
+        Http::assertSentCount(1);
+    })->with([401, 403]);
+
     it('waits for retry without posting when the shift id is missing', function () {
         $order = PosOrderFixture::createDocExampleOrder();
         $order->update(['shift_id' => null]);

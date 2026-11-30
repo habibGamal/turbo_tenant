@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import i18n from '@/i18n';
 
 /**
  * Core API Client for Turbo Tenant Storefront.
@@ -118,6 +119,10 @@ export async function ensureCsrfToken(): Promise<void> {
 
 // Request interceptor: ensure CSRF cookie before mutating requests
 apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  // The API answers validation and coupon messages in the shopper's language.
+  const language = i18n.language || (typeof document !== 'undefined' ? document.documentElement.lang : '') || 'ar';
+  config.headers['Accept-Language'] = language;
+
   const method = config.method?.toUpperCase();
   if (method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     await ensureCsrfToken();

@@ -47,6 +47,8 @@ final class CouponsPromotionsServiceProvider extends ServiceProvider
     {
         $this->registerRelations();
 
+        $this->loadTranslationsFrom(__DIR__.'/lang', 'coupons-promotions');
+
         // 3. Load routes
         if (file_exists(__DIR__.'/routes/tenant.php')) {
             $this->loadRoutesFrom(__DIR__.'/routes/tenant.php');

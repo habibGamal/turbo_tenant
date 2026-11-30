@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Plugins\CartEngine\src\Http\Requests;
 
+use App\Core\Plugins\Services\PluginContributions;
+use App\Plugins\CartEngine\src\Contracts\CartProductAvailability;
 use App\Plugins\CartEngine\src\Services\Contracts\ProductValidatorInterface;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ValidationException;
@@ -39,16 +41,17 @@ final class StoreCartItemRequest extends FormRequest
             'extras' => ['nullable', 'array'],
             'extras.*.id' => ['required', 'integer', 'exists:extra_option_items,id'],
             'extras.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ];
     }
 
     /**
      * @return array<int, callable(Validator): void>
      */
-    public function after(ProductValidatorInterface $productValidator): array
+    public function after(ProductValidatorInterface $productValidator, PluginContributions $contributions): array
     {
         return [
-            function (Validator $formValidator) use ($productValidator): void {
+            function (Validator $formValidator) use ($productValidator, $contributions): void {
                 if ($this->has('type') && $this->input('type') !== 'product') {
                     return;
                 }
@@ -69,6 +72,24 @@ final class StoreCartItemRequest extends FormRequest
                         foreach ($messages as $message) {
                             $formValidator->errors()->add($field, $message);
                         }
+                    }
+                }
+
+                if ($formValidator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $productId = (int) $this->input('product_id');
+                $variantId = $this->filled('variant_id') ? (int) $this->input('variant_id') : null;
+
+                /** @var list<CartProductAvailability> $checks */
+                $checks = $contributions->active('cart-engine.product-availability');
+                foreach ($checks as $check) {
+                    $reason = $check->unavailableReason($productId, $variantId);
+                    if ($reason !== null) {
+                        $formValidator->errors()->add('product_id', $reason);
+
+                        return;
                     }
                 }
             },

@@ -79,7 +79,7 @@ final class SendOrderToPosJob implements ShouldQueue
 
             try {
                 $canAccept = $orderPOSService->canAcceptOrder($this->order->branch);
-            } catch (InvalidEndpointException|PosBranchUnreachable $e) {
+            } catch (InvalidEndpointException|PosBranchUnreachable|PosDeliveryBlocked $e) {
                 throw $e;
             } catch (Throwable $e) {
                 throw new PosBranchUnreachable($e->getMessage(), (int) $e->getCode(), $e);

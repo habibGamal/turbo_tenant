@@ -16,7 +16,7 @@ final class ApplicableItemsCouponRule implements CouponRule
         $applicableTo = ApplicableTo::fromConditions($conditions);
 
         if (! $applicableTo->appliesTo($context->lines, $conditions)) {
-            return 'This coupon is not applicable to items in your cart';
+            return (string) __('coupons-promotions::messages.not_applicable');
         }
 
         return null;
