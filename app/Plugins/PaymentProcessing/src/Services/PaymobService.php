@@ -7,6 +7,7 @@ namespace App\Plugins\PaymentProcessing\src\Services;
 use App\Plugins\OrderManagement\src\Contracts\PaymentIntention;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\PaymentProcessing\src\Contracts\PaymentGatewayInterface;
+use App\Plugins\PaymentProcessing\src\Contracts\PaymentInquiryGatewayInterface;
 use App\Plugins\PaymentProcessing\src\DTOs\GatewayWebhookData;
 use App\Plugins\PaymentProcessing\src\DTOs\PaymentProcessingConfig;
 use App\Plugins\PaymentProcessing\src\DTOs\RefundResult;
@@ -14,8 +15,9 @@ use App\Plugins\PaymentProcessing\src\Exceptions\PaymentGatewayNotConfiguredExce
 use Exception;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
-final class PaymobService implements PaymentGatewayInterface
+final class PaymobService implements PaymentGatewayInterface, PaymentInquiryGatewayInterface
 {
     public const ID = 'paymob';
 
@@ -94,12 +96,21 @@ final class PaymobService implements PaymentGatewayInterface
 
             if ($response->successful()) {
                 $data = $response->json();
+                $dataArray = is_array($data) ? $data : [];
+                $existingPaymentData = is_array($order->payment_data) ? $order->payment_data : [];
+                $intentionMetadata = array_filter([
+                    'gateway' => self::ID,
+                    'intention_id' => $dataArray['id'] ?? null,
+                    'intention_order_id' => $dataArray['intention_order_id'] ?? null,
+                    'client_secret' => $dataArray['client_secret'] ?? null,
+                ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-                // Update order with merchant_order_id and paymob_order_id
+                // Update order with merchant_order_id, paymob_order_id, and intention metadata
                 $order->update([
                     'merchant_order_id' => $merchantOrderId,
-                    'paymob_order_id' => $data['id'] ?? null,
+                    'paymob_order_id' => $dataArray['id'] ?? null,
                     'payment_status' => 'pending',
+                    'payment_data' => array_merge($existingPaymentData, $intentionMetadata),
                 ]);
 
                 Log::info('Paymob payment intention created', [
@@ -222,6 +233,95 @@ final class PaymobService implements PaymentGatewayInterface
     }
 
     /**
+     * Determine whether this order can be inquired with Paymob's Retrieve Intention endpoint.
+     */
+    public function canInquire(Order $order): bool
+    {
+        return mb_trim($this->publicKey) !== ''
+            && mb_trim($this->secretKey) !== ''
+            && $this->extractClientSecret($order) !== null;
+    }
+
+    /**
+     * Inquire Paymob server-to-server for the current state of an order's payment intention.
+     */
+    public function inquire(Order $order): ?GatewayWebhookData
+    {
+        if (mb_trim($this->publicKey) === '' || mb_trim($this->secretKey) === '') {
+            Log::warning('Paymob inquiry skipped: credentials not configured', [
+                'order_id' => $order->id,
+                'merchant_order_id' => $order->merchant_order_id,
+                'source' => 'inquiry',
+                'result' => 'not_configured',
+            ]);
+
+            return null;
+        }
+
+        $clientSecret = $this->extractClientSecret($order);
+        if ($clientSecret === null) {
+            Log::warning('Paymob inquiry skipped: missing intention client_secret', [
+                'order_id' => $order->id,
+                'merchant_order_id' => $order->merchant_order_id,
+                'source' => 'inquiry',
+                'result' => 'missing_client_secret',
+            ]);
+
+            return null;
+        }
+
+        $endpoint = mb_rtrim($this->baseUrl, '/')
+            .'/v1/intention/element/'
+            .rawurlencode($this->publicKey)
+            .'/'
+            .rawurlencode($clientSecret)
+            .'/';
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Token '.$this->secretKey,
+                'Content-Type' => 'application/json',
+            ])->timeout(5)->get($endpoint);
+
+            if (! $response->successful()) {
+                Log::warning('Paymob intention inquiry failed', [
+                    'order_id' => $order->id,
+                    'merchant_order_id' => $order->merchant_order_id,
+                    'source' => 'inquiry',
+                    'status' => $response->status(),
+                    'result' => 'http_error',
+                ]);
+
+                return null;
+            }
+
+            $data = $response->json();
+            if (! is_array($data) || ! $this->hasValidIntentionPayload($data)) {
+                Log::warning('Paymob intention inquiry returned unexpected payload', [
+                    'order_id' => $order->id,
+                    'merchant_order_id' => $order->merchant_order_id,
+                    'source' => 'inquiry',
+                    'result' => 'invalid_payload',
+                ]);
+
+                return null;
+            }
+
+            return $this->mapIntentionToGatewayWebhookData($order, $data);
+        } catch (Throwable $e) {
+            Log::error('Paymob intention inquiry exception', [
+                'order_id' => $order->id,
+                'merchant_order_id' => $order->merchant_order_id,
+                'source' => 'inquiry',
+                'result' => 'exception',
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
      * Refund a transaction
      */
     public function refundTransaction(string $transactionId, float $amount): RefundResult
@@ -278,6 +378,146 @@ final class PaymobService implements PaymentGatewayInterface
         if (mb_trim($this->hmacSecret) === '') {
             throw new PaymentGatewayNotConfiguredException('Paymob HMAC secret is not configured.');
         }
+    }
+
+    private function extractClientSecret(Order $order): ?string
+    {
+        /** @var mixed $paymentData */
+        $paymentData = $order->payment_data;
+
+        if (is_string($paymentData) && $paymentData !== '') {
+            $decoded = json_decode($paymentData, true);
+            $paymentData = is_array($decoded) ? $decoded : null;
+        }
+
+        if (! is_array($paymentData)) {
+            return null;
+        }
+
+        $clientSecret = $paymentData['client_secret'] ?? null;
+
+        return is_string($clientSecret) && mb_trim($clientSecret) !== '' ? $clientSecret : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function hasValidIntentionPayload(array $data): bool
+    {
+        return array_key_exists('id', $data)
+            || array_key_exists('intention_detail', $data)
+            || array_key_exists('status', $data)
+            || array_key_exists('paid', $data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function mapIntentionToGatewayWebhookData(Order $order, array $data): GatewayWebhookData
+    {
+        $intentionDetail = is_array($data['intention_detail'] ?? null) ? $data['intention_detail'] : [];
+        $amountCents = (int) ($intentionDetail['amount'] ?? $data['amount_cents'] ?? $data['amount'] ?? 0);
+        $currency = (string) ($intentionDetail['currency'] ?? $data['currency'] ?? $this->currency);
+        $merchantOrderId = (string) (
+            $data['special_reference']
+            ?? $data['merchant_order_id']
+            ?? ($data['order']['merchant_order_id'] ?? null)
+            ?? $order->merchant_order_id
+            ?? ''
+        );
+
+        $paymentStatus = $this->determineIntentionPaymentStatus($data);
+        $successful = $paymentStatus === 'completed';
+
+        $transactionId = $this->extractIntentionTransactionId($order, $data);
+
+        $sanitizedSummary = array_filter([
+            'gateway' => self::ID,
+            'intention_id' => $data['id'] ?? null,
+            'intention_order_id' => $data['order_id'] ?? $data['intention_order_id'] ?? null,
+            'inquiry_status' => $data['status'] ?? null,
+            'paid' => $data['paid'] ?? null,
+            'confirmed' => $data['confirmed'] ?? null,
+            'confirmation_source' => $successful ? 'inquiry' : null,
+        ], static fn (mixed $value): bool => $value !== null);
+
+        return new GatewayWebhookData(
+            transactionId: $transactionId,
+            merchantOrderId: $merchantOrderId,
+            amountCents: $amountCents,
+            currency: $currency,
+            successful: $successful,
+            paymentStatus: $paymentStatus,
+            raw: $data,
+            paymentData: json_encode($sanitizedSummary) ?: null,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function determineIntentionPaymentStatus(array $data): string
+    {
+        if ((bool) ($data['is_refunded'] ?? false)) {
+            return 'refunded';
+        }
+
+        if ((bool) ($data['is_voided'] ?? false)) {
+            return 'failed';
+        }
+
+        $status = mb_strtolower((string) ($data['status'] ?? ''));
+        $paid = $data['paid'] ?? null;
+
+        if ($paid === true || in_array($status, ['paid', 'completed', 'succeeded', 'success'], true)) {
+            return 'completed';
+        }
+
+        if (in_array($status, ['failed', 'declined', 'canceled', 'cancelled', 'expired', 'voided', 'rejected'], true)) {
+            return 'failed';
+        }
+
+        if (array_key_exists('success', $data)) {
+            $pending = (bool) ($data['pending'] ?? false);
+            if ($data['success'] === false && ! $pending) {
+                return 'failed';
+            }
+
+            if ($data['success'] === true && ! $pending) {
+                return 'completed';
+            }
+        }
+
+        // Anything else (Paymob returns "intended" until the card is charged) stays pending:
+        // an unknown status never marks an order paid.
+        return 'pending';
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function extractIntentionTransactionId(Order $order, array $data): string
+    {
+        $directId = $data['transaction_id'] ?? $data['trx_id'] ?? null;
+        if ($directId !== null && (string) $directId !== '') {
+            return (string) $directId;
+        }
+
+        $transactions = $data['transactions'] ?? null;
+        if (is_array($transactions) && $transactions !== []) {
+            $latest = end($transactions);
+            if (is_array($latest) && isset($latest['id']) && (string) $latest['id'] !== '') {
+                return (string) $latest['id'];
+            }
+        }
+
+        if ($order->transaction_id !== null && $order->transaction_id !== '') {
+            return (string) $order->transaction_id;
+        }
+
+        $fallback = $data['order_id'] ?? $data['id'] ?? '';
+
+        return (string) $fallback;
     }
 
     /**

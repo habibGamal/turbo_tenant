@@ -231,4 +231,169 @@ final class PaymobServiceTest extends TestCase
         $this->assertTrue($this->service->validateHmac($wrappedPayload, $validHmac));
         $this->assertFalse($this->service->validateHmac($wrappedPayload, 'invalid_hmac'));
     }
+
+    public function test_create_payment_intention_stores_client_secret_and_intention_metadata_in_payment_data(): void
+    {
+        $order = Order::factory()->create([
+            'total' => 150.00,
+        ]);
+
+        Http::fake([
+            'https://accept.paymob.com/v1/intention/' => Http::response([
+                'id' => 'pi_test_123',
+                'intention_order_id' => 987654,
+                'client_secret' => 'egy_csk_test_abc',
+            ], 201),
+        ]);
+
+        $result = $this->service->createPaymentIntention(
+            $order,
+            ['email' => 'buyer@example.com'],
+            'https://store.test/callback',
+            'https://store.test/webhook'
+        );
+
+        $this->assertTrue($result->successful);
+
+        $fresh = $order->fresh();
+        $this->assertSame('pi_test_123', $fresh->paymob_order_id);
+        $this->assertIsArray($fresh->payment_data);
+        $this->assertSame('paymob', $fresh->payment_data['gateway'] ?? null);
+        $this->assertSame('pi_test_123', $fresh->payment_data['intention_id'] ?? null);
+        $this->assertSame(987654, $fresh->payment_data['intention_order_id'] ?? null);
+        $this->assertSame('egy_csk_test_abc', $fresh->payment_data['client_secret'] ?? null);
+    }
+
+    public function test_inquire_maps_paid_intention_response_to_gateway_webhook_data(): void
+    {
+        $order = Order::factory()->create([
+            'merchant_order_id' => 'ORD_100_1',
+            'total' => 250.00,
+            'payment_data' => [
+                'gateway' => 'paymob',
+                'intention_id' => 'pi_test_paid',
+                'intention_order_id' => 555001,
+                'client_secret' => 'cs_paid_123',
+            ],
+        ]);
+
+        Http::fake([
+            'https://accept.paymob.com/v1/intention/element/test_public_key/cs_paid_123/' => Http::response([
+                'id' => 'pi_test_paid',
+                'order_id' => 555001,
+                'special_reference' => 'ORD_100_1',
+                'status' => 'paid',
+                'confirmed' => true,
+                'paid' => true,
+                'transaction_id' => 778899,
+                'intention_detail' => [
+                    'amount' => 25000,
+                    'currency' => 'EGP',
+                ],
+            ], 200),
+        ]);
+
+        $result = $this->service->inquire($order);
+
+        $this->assertInstanceOf(GatewayWebhookData::class, $result);
+        $this->assertSame('778899', $result->transactionId);
+        $this->assertSame('ORD_100_1', $result->merchantOrderId);
+        $this->assertSame(25000, $result->amountCents);
+        $this->assertSame('EGP', $result->currency);
+        $this->assertTrue($result->successful);
+        $this->assertSame('completed', $result->paymentStatus);
+    }
+
+    public function test_inquire_maps_intended_unpaid_response_to_pending(): void
+    {
+        $order = Order::factory()->create([
+            'merchant_order_id' => 'ORD_101_1',
+            'total' => 100.00,
+            'payment_data' => [
+                'gateway' => 'paymob',
+                'client_secret' => 'cs_pending_123',
+            ],
+        ]);
+
+        Http::fake([
+            'https://accept.paymob.com/v1/intention/element/test_public_key/cs_pending_123/' => Http::response([
+                'id' => 'pi_test_pending',
+                'order_id' => 555002,
+                'special_reference' => 'ORD_101_1',
+                'status' => 'intended',
+                'confirmed' => false,
+                'paid' => false,
+                'intention_detail' => [
+                    'amount' => 10000,
+                    'currency' => 'EGP',
+                ],
+            ], 200),
+        ]);
+
+        $result = $this->service->inquire($order);
+
+        $this->assertInstanceOf(GatewayWebhookData::class, $result);
+        $this->assertFalse($result->successful);
+        $this->assertSame('pending', $result->paymentStatus);
+    }
+
+    public function test_inquire_maps_failed_intention_response_to_failed(): void
+    {
+        $order = Order::factory()->create([
+            'merchant_order_id' => 'ORD_102_1',
+            'total' => 100.00,
+            'payment_data' => [
+                'gateway' => 'paymob',
+                'client_secret' => 'cs_failed_123',
+            ],
+        ]);
+
+        Http::fake([
+            'https://accept.paymob.com/v1/intention/element/test_public_key/cs_failed_123/' => Http::response([
+                'id' => 'pi_test_failed',
+                'order_id' => 555003,
+                'special_reference' => 'ORD_102_1',
+                'status' => 'failed',
+                'confirmed' => false,
+                'paid' => false,
+                'intention_detail' => [
+                    'amount' => 10000,
+                    'currency' => 'EGP',
+                ],
+            ], 200),
+        ]);
+
+        $result = $this->service->inquire($order);
+
+        $this->assertInstanceOf(GatewayWebhookData::class, $result);
+        $this->assertFalse($result->successful);
+        $this->assertSame('failed', $result->paymentStatus);
+    }
+
+    public function test_inquire_returns_null_on_http_error_network_error_or_missing_client_secret(): void
+    {
+        $orderWithoutSecret = Order::factory()->create([
+            'merchant_order_id' => 'ORD_NO_CS',
+            'payment_data' => ['gateway' => 'paymob'],
+        ]);
+
+        $this->assertNull($this->service->inquire($orderWithoutSecret));
+
+        $order = Order::factory()->create([
+            'merchant_order_id' => 'ORD_ERR',
+            'payment_data' => ['gateway' => 'paymob', 'client_secret' => 'cs_err'],
+        ]);
+
+        Http::fake([
+            'https://accept.paymob.com/v1/intention/element/test_public_key/cs_err/' => Http::response([
+                'detail' => 'Server Error',
+            ], 500),
+        ]);
+        $this->assertNull($this->service->inquire($order));
+
+        Http::fake([
+            'https://accept.paymob.com/v1/intention/element/test_public_key/cs_err/' => Http::failedConnection('Connection timed out'),
+        ]);
+        $this->assertNull($this->service->inquire($order));
+    }
 }
