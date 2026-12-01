@@ -141,7 +141,7 @@ function OrdersListContent({ initialPage = 1 }: ThemedOrdersListProps) {
                     <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
                         <SelectTrigger id="orders-status"><SelectValue /></SelectTrigger>
                         <SelectContent><SelectItem value="all">{t("allStatuses")}</SelectItem>
-                            {["pending", "processing", "out_for_delivery", "completed", "cancelled"].map(value => <SelectItem key={value} value={value}>{t(value)}</SelectItem>)}
+                            {["pending", "processing", "out_for_delivery", "completed", "cancelled", "returned"].map(value => <SelectItem key={value} value={value}>{t(value)}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>

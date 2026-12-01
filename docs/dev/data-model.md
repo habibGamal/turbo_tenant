@@ -154,6 +154,8 @@ erDiagram
   }
 ```
 
+`order_pos_changes` keeps what the POS changed after accept: returns (`kind = return`, refunded `amount`, returned lines, `full`/`partial`) and cash-order edits (`kind = update`, new total, lines, totals before); `(order_id, kind, pos_change_id)` is unique so a resent change applies once.
+
 Orders snapshot customer name/phone/email, the delivery address, product names (EN/AR) and unit prices, so later catalog edits do not change past orders. `payment_events` records each gateway webhook (`gateway`, `transaction_id`) for idempotency; `meta_order_tracking` and `meta_capi_events` support [Meta marketing](features/meta-marketing.md).
 
 ### Content
@@ -173,11 +175,13 @@ stateDiagram-v2
   processing --> cancelled
   processing --> completed : takeaway only
   out_for_delivery --> completed
+  completed --> returned : POS full return
   completed --> [*]
+  returned --> [*]
   cancelled --> [*]
 ```
 
-Enum values and Arabic labels: [`OrderStatus`](../../app/Plugins/OrderManagement/src/Enums/OrderStatus.php) (`processing` is labelled "قيد التحضير", `completed` "مكتمل (تم التوصيل)"). Allowed transitions: [`OrderStatusTransitions`](../../app/Plugins/OrderManagement/src/Services/OrderStatusTransitions.php). Every status change fires `OrderStatusUpdated` from the model ([Order.php](../../app/Plugins/OrderManagement/src/Models/Order.php#L183)).
+Enum values and Arabic labels: [`OrderStatus`](../../app/Plugins/OrderManagement/src/Enums/OrderStatus.php) (`processing` is labelled "قيد التحضير", `completed` "مكتمل (تم التوصيل)", `returned` "مرتجع"). `returned` is set only by the POS return update (`POST /api/order-return`), never by `/api/order-status` or the admin. Allowed transitions: [`OrderStatusTransitions`](../../app/Plugins/OrderManagement/src/Services/OrderStatusTransitions.php). Every status change fires `OrderStatusUpdated` from the model ([Order.php](../../app/Plugins/OrderManagement/src/Models/Order.php#L183)).
 
 ### Payment status
 

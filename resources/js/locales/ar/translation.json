@@ -211,6 +211,7 @@
   "delivered": "تم التوصيل",
   "completed": "مكتمل",
   "cancelled": "ملغي",
+  "returned": "مرتجع",
   "processing": "قيد المعالجة",
   "failed": "فشل",
   "email": "البريد الإلكتروني",

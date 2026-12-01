@@ -76,6 +76,7 @@ final class OrderStatusNotification extends Notification implements ShouldQueue
             OrderStatus::OUT_FOR_DELIVERY => 'طلبك في الطريق',
             OrderStatus::DELIVERED => 'تم توصيل طلبك',
             OrderStatus::CANCELLED => 'تم إلغاء طلبك',
+            OrderStatus::RETURNED => 'تم إرجاع طلبك',
             default => 'تحديث حالة الطلب',
         };
     }
@@ -93,6 +94,7 @@ final class OrderStatusNotification extends Notification implements ShouldQueue
             OrderStatus::OUT_FOR_DELIVERY => "طلبك رقم {$this->order->order_number} في الطريق إليك",
             OrderStatus::DELIVERED => "تم توصيل طلبك رقم {$this->order->order_number} بنجاح",
             OrderStatus::CANCELLED => "تم إلغاء طلبك رقم {$this->order->order_number}",
+            OrderStatus::RETURNED => "تم إرجاع طلبك رقم {$this->order->order_number} واسترداد قيمته",
             default => "تم تحديث حالة طلبك رقم {$this->order->order_number}",
         };
     }

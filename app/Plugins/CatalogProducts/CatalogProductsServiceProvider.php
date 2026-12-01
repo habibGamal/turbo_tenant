@@ -21,6 +21,10 @@ final class CatalogProductsServiceProvider extends ServiceProvider
             src\Contracts\ProductPriceUpdater::class,
             src\Services\ProductPriceUpdaterService::class
         );
+        $this->app->bind(
+            src\Contracts\ProductCatalogUpdater::class,
+            src\Services\ProductCatalogUpdaterService::class
+        );
 
         $this->app->singleton(src\Filament\Checklist\CategorySetupChecklistItem::class);
         $this->app->singleton(src\Filament\Checklist\ProductSetupChecklistItem::class);

@@ -18,7 +18,7 @@ final class OrderDeliveryEligibility
             return 'تكامل نقطة البيع غير مفعل لهذا المتجر.';
         }
 
-        if (in_array($order->status, [OrderStatus::CANCELLED, OrderStatus::DELIVERED], true)) {
+        if (in_array($order->status, [OrderStatus::CANCELLED, OrderStatus::DELIVERED, OrderStatus::RETURNED], true)) {
             return 'لا يمكن إرسال طلب ملغي أو مكتمل.';
         }
 

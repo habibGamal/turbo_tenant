@@ -76,7 +76,10 @@ final class OrderResource extends Resource
 
     public static function getRelations(): array
     {
-        return OrderDeliveryActions::enabled() ? [OrderDeliveryAttemptsRelationManager::class] : [];
+        return [
+            ...(OrderDeliveryActions::enabled() ? [OrderDeliveryAttemptsRelationManager::class] : []),
+            RelationManagers\PosChangesRelationManager::class,
+        ];
     }
 
     public static function getEloquentQuery(): Builder
