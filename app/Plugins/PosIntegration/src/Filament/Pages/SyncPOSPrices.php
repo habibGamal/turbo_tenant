@@ -42,6 +42,19 @@ final class SyncPOSPrices extends Page implements HasForms, HasTable
 
     protected static ?int $navigationSort = 7;
 
+    /** @var Collection<int, array<string, mixed>>|null */
+    private ?Collection $priceChangesCache = null;
+
+    /** Number of products with a price gap, for the «فرق سعر بين الموقع ونقطة البيع» alert (ADR 0003). */
+    public function priceGapCount(): int
+    {
+        try {
+            return $this->priceChanges()->count();
+        } catch (PosMasterUnavailable) {
+            return 0;
+        }
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -49,9 +62,7 @@ final class SyncPOSPrices extends Page implements HasForms, HasTable
             ->description('المنتجات التي تختلف أسعارها عن الأسعار في نقطة البيع الرئيسية')
             ->records(function (): array {
                 try {
-                    $diff = app(PosCatalogDiff::class);
-
-                    $productsWithChanges = $diff->findProductsWithPriceChanges();
+                    $productsWithChanges = $this->priceChanges();
 
                     return $productsWithChanges->map(function ($product, $index) {
                         return [
@@ -246,5 +257,17 @@ final class SyncPOSPrices extends Page implements HasForms, HasTable
                 ->danger()
                 ->send();
         }
+    }
+
+    /**
+     * Products whose website price differs from the products-source POS, fetched once per request.
+     *
+     * @return Collection<int, array<string, mixed>>
+     *
+     * @throws PosMasterUnavailable
+     */
+    private function priceChanges(): Collection
+    {
+        return $this->priceChangesCache ??= app(PosCatalogDiff::class)->findProductsWithPriceChanges();
     }
 }

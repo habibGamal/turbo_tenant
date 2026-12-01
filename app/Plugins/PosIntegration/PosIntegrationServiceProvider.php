@@ -99,6 +99,10 @@ final class PosIntegrationServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/resources/views', 'pos-integration');
 
         $this->registerRelations();
+
+        if (file_exists(__DIR__.'/routes/tenant.php')) {
+            $this->loadRoutesFrom(__DIR__.'/routes/tenant.php');
+        }
     }
 
     private function registerRelations(): void

@@ -39,7 +39,8 @@ final class OrderStatusTransitions
             OrderStatus::OUT_FOR_DELIVERY => [
                 OrderStatus::DELIVERED,
             ],
-            OrderStatus::DELIVERED, OrderStatus::CANCELLED => [],
+            // A return reaches RETURNED through the POS return update only (/api/order-return).
+            OrderStatus::DELIVERED, OrderStatus::CANCELLED, OrderStatus::RETURNED => [],
         };
     }
 

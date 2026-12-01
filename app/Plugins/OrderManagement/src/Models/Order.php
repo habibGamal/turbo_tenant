@@ -135,6 +135,16 @@ final class Order extends Model
     }
 
     /**
+     * Returns and cash-order edits the POS sent after accept.
+     *
+     * @return HasMany<OrderPosChange, $this>
+     */
+    public function posChanges(): HasMany
+    {
+        return $this->hasMany(OrderPosChange::class);
+    }
+
+    /**
      * Check if this is a guest order
      */
     public function isGuestOrder(): bool

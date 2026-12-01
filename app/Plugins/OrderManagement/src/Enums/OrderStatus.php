@@ -15,6 +15,8 @@ enum OrderStatus: string implements HasColor, HasIcon, HasLabel
     case OUT_FOR_DELIVERY = 'out_for_delivery';
     case DELIVERED = 'completed';
     case CANCELLED = 'cancelled';
+    /** Fully returned on the POS after completion (only set by the POS return update). */
+    case RETURNED = 'returned';
 
     public function getLabel(): ?string
     {
@@ -24,6 +26,7 @@ enum OrderStatus: string implements HasColor, HasIcon, HasLabel
             self::OUT_FOR_DELIVERY => 'خارج للتوصيل',
             self::DELIVERED => 'مكتمل (تم التوصيل)',
             self::CANCELLED => 'ملغي',
+            self::RETURNED => 'مرتجع',
         };
     }
 
@@ -35,6 +38,7 @@ enum OrderStatus: string implements HasColor, HasIcon, HasLabel
             self::OUT_FOR_DELIVERY => 'info',
             self::DELIVERED => 'success',
             self::CANCELLED => 'danger',
+            self::RETURNED => 'danger',
         };
     }
 
@@ -46,6 +50,7 @@ enum OrderStatus: string implements HasColor, HasIcon, HasLabel
             self::OUT_FOR_DELIVERY => 'heroicon-o-truck',
             self::DELIVERED => 'heroicon-o-check-circle',
             self::CANCELLED => 'heroicon-o-x-circle',
+            self::RETURNED => 'heroicon-o-arrow-uturn-left',
         };
     }
 

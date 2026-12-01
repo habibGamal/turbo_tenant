@@ -5,9 +5,10 @@ import {
     Truck,
     CheckCircle,
     XCircle,
+    Undo2,
 } from "lucide-react";
 
-export const TERMINAL_STATUSES = ["completed", "delivered", "cancelled"] as const;
+export const TERMINAL_STATUSES = ["completed", "delivered", "cancelled", "returned"] as const;
 
 export function getStatusIcon(status: string): React.ReactNode {
     switch (status) {
@@ -22,6 +23,8 @@ export function getStatusIcon(status: string): React.ReactNode {
             return <CheckCircle className="w-5 h-5" />;
         case "cancelled":
             return <XCircle className="w-5 h-5" />;
+        case "returned":
+            return <Undo2 className="w-5 h-5" />;
         default:
             return <Clock className="w-5 h-5" />;
     }
@@ -39,6 +42,7 @@ export function getStatusColor(status: string): string {
         case "completed":
             return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400";
         case "cancelled":
+        case "returned":
             return "bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive";
         default:
             return "bg-muted text-muted-foreground";

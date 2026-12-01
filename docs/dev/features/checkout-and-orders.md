@@ -140,6 +140,8 @@ See [Data model › Order status](../data-model.md#order-status) and [Payment st
 | `POST /api/orders/place` | See [Interfaces](../interfaces.md#cart-checkout-orders) |
 | `GET /api/orders`, `GET /api/orders/{id}` | Signed-in customer's orders only ([`EloquentCustomerOrderHistory`](../../../app/Plugins/OrderManagement/src/Services/EloquentCustomerOrderHistory.php)) |
 | `POST /api/order-status` | POS callback, bearer integration token, 60/min |
+| `POST /api/order-return` | POS return (ADR 0002), bearer integration token, 60/min. Full return → `returned` and payment `refunded`; partial → stays `completed`, recorded in `order_pos_changes` («مسترد جزئياً») |
+| `POST /api/order-update` | POS edit of an accepted cash order (ADR 0001), bearer integration token, 60/min. Takes the POS `subTotal`, `discount`, `total`; card orders and finished orders get 409 |
 
 ## Configuration
 

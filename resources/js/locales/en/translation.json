@@ -214,6 +214,7 @@
   "delivered": "Delivered",
   "completed": "Completed",
   "cancelled": "Cancelled",
+  "returned": "Returned",
   "processing": "Processing",
   "failed": "Failed",
   "email": "Email",
