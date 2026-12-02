@@ -10,7 +10,7 @@
 #   ./deploy.sh --down       put the site in maintenance mode during migrations
 #
 # What it does, in order (docs/dev/ops/production-server.md explains each step):
-#   1. discard server-side changes to generated files, git pull --ff-only, re-run the new script
+#   1. discard server-side changes to old generated files, git pull --ff-only, re-run the new script
 #   2. restore the public/tenant-storage and tenant-storage symlinks (-> ../storage)
 #   3. composer install
 #   4. npm ci + npm run build, only when frontend files changed (or --build / no build yet)
@@ -36,8 +36,13 @@ STATE_DIR="$APP_DIR/storage/app/deploy"
 LOCK_FILE="$STATE_DIR/deploy.lock"
 FRONTEND_STATE="$STATE_DIR/frontend-commit"
 
-# Files that the server regenerates or rewrites, and that must never block a pull.
-GENERATED_PATHS=(bootstrap/cache/packages.php bootstrap/cache/services.php public/tenant-storage)
+# Old generated files that may still be tracked on the server's commit; reset before a pull.
+GENERATED_PATHS=(bootstrap/cache/packages.php bootstrap/cache/services.php)
+
+# Tracked in git with a developer's Windows target; on the server it must stay ../storage and
+# keep the web user as owner (nginx disable_symlinks if_not_owner). Never reset or recreate it
+# when it is already right: this user cannot chown it back, and images 404 until root does.
+TRACKED_LINK=public/tenant-storage
 
 # Changes under these paths need a new frontend build.
 FRONTEND_PATHS=(resources/js resources/css package.json package-lock.json vite.config.js
@@ -117,8 +122,13 @@ if [[ $DO_PULL -eq 1 ]]; then
         exit 1
     fi
 
+    # Tell git to leave the server's tenant-storage link alone (no reset, no "modified").
+    if git ls-files --error-unmatch "$TRACKED_LINK" >/dev/null 2>&1; then
+        git update-index --skip-worktree "$TRACKED_LINK"
+    fi
+
     # Check for real local edits first, so a refused pull leaves the server untouched.
-    EXCLUDES=()
+    EXCLUDES=(":(exclude)$TRACKED_LINK")
     for path in "${GENERATED_PATHS[@]}"; do EXCLUDES+=(":(exclude)$path"); done
     DIRTY=$(git status --porcelain --untracked-files=no -- . "${EXCLUDES[@]}")
     if [[ -n "$DIRTY" ]]; then
@@ -160,7 +170,8 @@ echo "Deploying $(git rev-parse --abbrev-ref HEAD) at $(git log -1 --format='%h 
 # ---------------------------------------------------------------------------
 step "2. tenant-storage symlinks"
 mkdir -p bootstrap/cache
-for link in public/tenant-storage tenant-storage; do
+STORAGE_OWNER=$(stat -c %U storage)
+for link in "$TRACKED_LINK" tenant-storage; do
     if [[ "$(readlink "$link" 2>/dev/null || true)" != "../storage" ]]; then
         if [[ -e "$link" && ! -L "$link" ]]; then
             echo "$link exists and is not a symlink; fix it by hand." >&2
@@ -171,9 +182,12 @@ for link in public/tenant-storage tenant-storage; do
     else
         ok "$link -> ../storage"
     fi
+    LINK_OWNER=$(stat -c %U "$link")
+    if [[ "$LINK_OWNER" != "$STORAGE_OWNER" ]]; then
+        warn "$link is owned by $LINK_OWNER but storage/ by $STORAGE_OWNER: nginx refuses the link and every tenant image is a 404 unless the vhost has 'disable_symlinks off;'. Fix as root:
+      chown -h $STORAGE_OWNER:$STORAGE_OWNER $APP_DIR/$link"
+    fi
 done
-# The repository stores this link with a developer's Windows target, so git shows the
-# server's link as modified. Step 1 resets it before each pull and this step puts it back.
 
 # ---------------------------------------------------------------------------
 # 3. PHP dependencies
