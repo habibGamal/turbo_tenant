@@ -140,7 +140,7 @@ Read on 2026-12-02. If one of them changes, update the script.
 | PHP / Composer / Node | PHP 8.4 (`/usr/bin/php`), Composer 2 (`/usr/local/bin`), Node 20 | The frontend is built on the server |
 | Branch | `refactoring` | The script pulls whatever branch is checked out |
 | Queue workers | Supervisor program `laravel-worker` (4 processes, `queue:work database`) | `supervisorctl` needs sudo, so the script uses `php artisan queue:restart` |
-| Scheduler | cron line for `central_control` (below) | Without it `payments:reconcile` and scheduled notifications never run |
+| Scheduler | cron line for `central_control` (below) | Without it `payments:reconcile`, `pos:alert-stuck-orders` and scheduled notifications never run |
 
 Scheduler cron (`crontab -e` as `central_control`; `umask 007` keeps log files writable by the web user):
 
@@ -159,6 +159,8 @@ Scheduler cron (`crontab -e` as `central_control`; `umask 007` keeps log files w
 7. **`queue:restart`.** Supervisor restarts each worker after its current job, so the workers pick up the new code ([Queue, workers and scheduler](queue-and-workers.md)).
 8. **Permissions.** Gives the group write access to any file or directory this user owns under `storage/`, `bootstrap/cache/`, `public/build/` and `public/vendor/`.
 9. **Checks.** Prints a warning, without failing, when `https://central-control.turbosoftspace.com/up` is not 200, the scheduler cron is missing, or `APP_DEBUG` is on. It also prints the number of failed jobs. Override the checked URL with `DEPLOY_CHECK_URL`.
+
+**Turning on the stuck POS order email alert** (once): add `POS_STUCK_ALERT_EMAIL` and the Gmail `MAIL_*` keys to `.env` ([Operations › Stuck POS order email alert](operations.md#stuck-pos-order-email-alert)), then run `./deploy.sh`. Its `migrate` step creates the central `pos_stuck_order_alerts` table and its `optimize` step caches the new `.env` values. If the code is already deployed, `./deploy.sh --no-pull` does the same. Check with `php artisan pos:alert-stuck-orders --dry-run`.
 
 Only one deploy runs at a time (lock file `storage/app/deploy/deploy.lock`). Never run the script as `root`: files root creates cannot be written by the site.
 

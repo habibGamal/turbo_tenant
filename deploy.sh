@@ -295,7 +295,7 @@ fi
 if crontab -l 2>/dev/null | grep -q "$APP_DIR.*schedule:run\|schedule:run.*$APP_DIR"; then
     ok "scheduler cron is installed"
 else
-    warn "no cron runs schedule:run, so payments:reconcile and scheduled notifications never run. Add with 'crontab -e':
+    warn "no cron runs schedule:run, so payments:reconcile, pos:alert-stuck-orders and scheduled notifications never run. Add with 'crontab -e':
       * * * * * cd $APP_DIR && umask 007 && $PHP_BIN artisan schedule:run >> /dev/null 2>&1"
 fi
 
