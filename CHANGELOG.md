@@ -44,6 +44,7 @@ The project has no release tags; history is grouped by month from the git log on
 - Coupons can target line types (e.g. packages).
 
 ### Fixed
+- `deploy.sh` no longer resets and recreates `public/tenant-storage` on every pull (it uses `git update-index --skip-worktree`), and warns when a tenant-storage link's owner differs from `storage/`. The first production run recreated the link as the SSH user and every tenant image returned 404 ([docs](docs/dev/ops/production-server.md#what-the-script-does)).
 - A wrong branch POS key (POS answers 401/403) now fails the delivery at once with «مفتاح الربط مع نقطة البيع غير صحيح.» instead of being retried for 24 hours ([docs](docs/dev/features/pos-integration.md)).
 - Coupon error messages are translated on the server (Arabic and English) and follow the storefront language sent as `Accept-Language`, so «coupon used up» and «minimum order» no longer reach Arabic customers in English ([docs](docs/dev/features/coupons.md)).
 - The cart API keeps `notes` on regular products; they reach the order item and the POS ([docs](docs/dev/features/cart.md)).
