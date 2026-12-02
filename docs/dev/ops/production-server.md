@@ -38,7 +38,7 @@ map $host $tenant_key {
 
 ### Image locations in the vhost
 
-The same four locations exist in the 443 block and in the 8080 backend block. `disable_symlinks off;` is the incident fix (see below) and must stay on all four `/images/` and `/storage/` locations:
+The same four locations exist in the 443 block and in the 8080 backend block. The excerpt below shows `disable_symlinks off;`, the 2026-11-21 fix, but **CloudPanel's vhost editor rejects it** ("disable_symlinks is not allowed", seen 2026-12-02) and the live vhost no longer has it. Images therefore depend on the symlink owner ([step 2 below](#what-the-script-does)):
 
 ```nginx
 location ^~ /tenant-storage {
@@ -70,7 +70,7 @@ The 443 block also adds the `alt-svc` header on these locations; the 8080 block 
 
 ### CloudPanel can overwrite manual edits
 
-The vhost file contains CloudPanel template placeholders (root, certificates, logs, PHP-FPM port). The fix was made directly in `/etc/nginx/sites-enabled/...`. If anyone saves the vhost from the CloudPanel UI, CloudPanel writes its own copy over the file and the `map` and `disable_symlinks off;` lines can disappear. Keep the CloudPanel vhost editor in sync with the file (paste the same changes there), and after any change made in the panel run the [post-pull checks](#after-every-git-pull-on-production) below.
+The vhost file contains CloudPanel template placeholders (root, certificates, logs, PHP-FPM port). The fix was made directly in `/etc/nginx/sites-enabled/...`. If anyone saves the vhost from the CloudPanel UI, CloudPanel writes its own copy over the file and the `map` and `disable_symlinks off;` lines can disappear. The `disable_symlinks` line cannot be added back through the panel, which rejects it. Keep the CloudPanel vhost editor in sync with the file (paste the same changes there), and after any change made in the panel run the [post-pull checks](#after-every-git-pull-on-production) below.
 
 ### Stray commas in server names
 
@@ -104,7 +104,7 @@ The global nginx config has `disable_symlinks if_not_owner from=/home/;`. With t
    cd /home/central_control/htdocs/central-control.turbosoftspace.com
    sudo chown -h turbosoftspace-central-control:turbosoftspace-central-control public/tenant-storage tenant-storage
    ```
-2. Durable: added `disable_symlinks off;` to the four tenant-storage locations (`/images/` and `/storage/`, in both the 443 and 8080 blocks). A deploy that recreates `public/tenant-storage` under another owner no longer breaks images. Backup of the previous vhost: `central-control.turbosoftspace.com.conf.bak-20261121173736`, next to the live file.
+2. Durable: added `disable_symlinks off;` to the four tenant-storage locations (`/images/` and `/storage/`, in both the 443 and 8080 blocks). A deploy that recreates `public/tenant-storage` under another owner no longer breaks images. This did not last: CloudPanel later rewrote the vhost without it and does not allow it back (2026-12-02), so the symlink owner is the only protection again. Backup of the previous vhost: `central-control.turbosoftspace.com.conf.bak-20261121173736`, next to the live file.
 
 **Verification done.** `nginx -t` passed and nginx was reloaded. `kofe2.turbosoftspace.com` and `kofe-coffeeshop.com` returned `200 image/webp` on 443 and on the 8080 backend, for both site images and product images; `/storage/images/...` returned 200; a missing image returned a clean 404. The symlink ownership was then broken again on purpose to simulate a redeploy, and images still returned 200. A public request through real DNS (`https://kofe-coffeeshop.com/images/...`) returned `200 image/webp`. No `Too many levels of symbolic links` errors after the reload.
 
