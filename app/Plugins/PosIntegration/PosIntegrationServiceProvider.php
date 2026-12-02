@@ -14,6 +14,7 @@ final class PosIntegrationServiceProvider extends ServiceProvider
     {
         if ($this->app->runningInConsole()) {
             $this->commands([
+                src\Console\Commands\AlertStuckPosOrdersCommand::class,
                 src\Console\Commands\CreateTestOrder::class,
             ]);
         }

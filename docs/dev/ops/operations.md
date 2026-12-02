@@ -10,10 +10,11 @@
 | Queue backlog | `SELECT queue, COUNT(*) FROM jobs GROUP BY queue` on the central DB | Near zero between bursts |
 | Failed jobs | `php artisan queue:failed` | Empty or known |
 | POS delivery | Admin › الطلبات (Orders): failed-orders widget, overdue filter, per-order delivery panel | No orders stuck in `queued`/`sending` > 5 min |
+| Stuck POS orders | Email from `pos:alert-stuck-orders` ([below](#stuck-pos-order-email-alert)), rows in the central `pos_stuck_order_alerts` table | No alert emails |
 | Payments | `payment_events` table and the log context `gateway`, `merchant_order_id`, `result` | `result` = `success` or `duplicate` |
 | Meta | Admin › المحتوى والتسويق › تشخيص تكامل ميتا (Meta diagnostics), `meta_capi_events` | Recent events with success responses |
 
-No error tracker, metrics or alerting is configured in the repository.
+No error tracker or metrics are configured in the repository. The only alert is the stuck POS order email below.
 
 ## Background work
 
@@ -22,6 +23,7 @@ Setup, supervision and the `DB_QUEUE_CONNECTION` pitfall: [Queue, workers and sc
 | Job / schedule | Trigger | Retries | Safe to re-run? | Failure visible where |
 | --- | --- | --- | --- | --- |
 | [`SendOrderToPosJob`](../../../app/Plugins/PosIntegration/src/Jobs/SendOrderToPosJob.php) (`pos-database`) | Order finalized (COD), payment completed, order created/updated with `pos_status=ready`, admin retry | 5 tries, 3 s backoff, 60 s timeout | Only through the admin retry/verification actions | Order view delivery panel and attempts table |
+| [`AlertStuckPosOrdersCommand`](../../../app/Plugins/PosIntegration/src/Console/Commands/AlertStuckPosOrdersCommand.php) (`pos:alert-stuck-orders`) | Scheduler, every 5 minutes (`withoutOverlapping`) | Next run, if the email fails | Yes (each order is emailed once) | `laravel.log` (`Failed to send POS stuck orders alert email`) |
 | [`GenerateImageVariantsJob`](../../../app/Plugins/MediaOptimizer/src/Jobs/GenerateImageVariantsJob.php) | Image upload in admin | 3 | Yes (regenerates files) | `failed_jobs`, missing variants |
 | [`SendMetaPurchaseEvent`](../../../app/Plugins/MetaMarketing/src/Jobs/SendMetaPurchaseEvent.php) | `OrderFinalized`, `OrderPaymentCompleted` | 5 | Meta deduplicates by event id | `meta_capi_events`, Meta diagnostics page |
 | [`SendMetaRelayEvent`](../../../app/Plugins/MetaMarketing/src/Jobs/SendMetaRelayEvent.php) | `POST /api/meta/events` | 3 | Yes | `meta_capi_events` |
@@ -29,6 +31,58 @@ Setup, supervision and the `DB_QUEUE_CONNECTION` pitfall: [Queue, workers and sc
 | [`SendBulkNotificationJob`](../../../app/Plugins/PushNotifications/src/Jobs/SendBulkNotificationJob.php) | Campaign "send now", or delayed until `scheduled_at` | default | Re-sends to everyone | Campaign status `failed`, success/failure counts |
 | `notifications:send-scheduled` | Scheduler, every minute | — | Yes | Command output |
 | [`SetupTenantJob`](../../../app/Jobs/SetupTenantJob.php) | Tenant created in `/central` | default | Yes (idempotent folder/domain/manifest creation) | Missing `storage/tenant<id>/` |
+
+## Stuck POS order email alert
+
+`php artisan pos:alert-stuck-orders` ([`AlertStuckPosOrdersCommand`](../../../app/Plugins/PosIntegration/src/Console/Commands/AlertStuckPosOrdersCommand.php)) runs every 5 minutes. It checks every tenant with the `pos-integration` plugin active and sends one Arabic digest email ([`StuckPosOrdersAlert`](../../../app/Plugins/PosIntegration/src/Mail/StuckPosOrdersAlert.php)) listing the website orders, across all stores, that have newly become stuck.
+
+### What it checks
+
+An order is included when all of these hold:
+
+- `type` is `web_delivery` or `web_takeaway`
+- `status` is not `cancelled`, `completed` or `returned`
+- `pos_status` is `NULL` or anything other than `sent`
+- `payment_status` is not `refunded`
+- for online payment methods (`requiresOnlinePayment()`), `payment_status` is `completed` (unpaid checkouts are ignored)
+- `created_at` is older than `POS_STUCK_ALERT_MINUTES` (default 30) and newer than `POS_STUCK_ALERT_MAX_AGE_HOURS` (default 48)
+- the order has no row yet in the central `pos_stuck_order_alerts` table
+
+Each run takes at most 50 orders per tenant, oldest first. A failing tenant is logged and skipped. Alert rows are written only after the email is sent, so a failed send is retried on the next run.
+
+### Configuration
+
+Set these keys in the central `.env` (see [config/pos_alerts.php](../../../config/pos_alerts.php)):
+
+```ini
+POS_STUCK_ALERT_EMAIL=owner@example.com
+POS_STUCK_ALERT_MINUTES=30
+POS_STUCK_ALERT_MAX_AGE_HOURS=48
+```
+
+An empty `POS_STUCK_ALERT_EMAIL` turns the alert off. Separate several recipients with commas.
+
+The email goes through the central mailer (tenants keep their own mail settings). To send from a Gmail account, turn on 2-Step Verification, create an App Password under Google Account › Security › App passwords, and set the central SMTP keys. Laravel 12 reads `MAIL_SCHEME`, not `MAIL_ENCRYPTION`; keep `MAIL_SCHEME=null` for port 587 (STARTTLS):
+
+```ini
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your-address@gmail.com
+MAIL_PASSWORD=your-16-char-app-password
+MAIL_FROM_ADDRESS="your-address@gmail.com"
+MAIL_FROM_NAME="${APP_NAME}"
+```
+
+### Scheduler and dry run
+
+The command is scheduled in [routes/console.php](../../../routes/console.php), so the `php artisan schedule:run` cron entry must run every minute ([Queue, workers and scheduler](queue-and-workers.md)). To see what would be sent without sending or recording anything:
+
+```bash
+php artisan pos:alert-stuck-orders --dry-run
+php artisan pos:alert-stuck-orders --dry-run --tenant=<tenant_id>
+```
 
 ## Routine tasks
 

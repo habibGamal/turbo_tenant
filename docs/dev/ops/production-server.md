@@ -192,7 +192,7 @@ sudo -u "$WEB_USER" php artisan tenants:migrate --force
 sudo -u "$WEB_USER" php artisan tenants:plugin:migrate --force
 ```
 
-`tenants:plugin:migrate` is easy to forget and is required: on 2026-11-21 the POS job failed with `MissingAttributeException` on `branches.pos_api_key` because the PosIntegration plugin migration had not run. `config/essentials.php` makes models strict in every environment, so a missing column throws instead of returning null.
+`migrate --force` also creates the central `pos_stuck_order_alerts` table used by the [stuck POS order email alert](operations.md#stuck-pos-order-email-alert); that alert also needs `POS_STUCK_ALERT_EMAIL` and the `MAIL_*` SMTP keys in `.env`, then the config cache rebuild in step 7. `tenants:plugin:migrate` is easy to forget and is required: on 2026-11-21 the POS job failed with `MissingAttributeException` on `branches.pos_api_key` because the PosIntegration plugin migration had not run. `config/essentials.php` makes models strict in every environment, so a missing column throws instead of returning null.
 
 ### 7. Plugin manifest and caches
 

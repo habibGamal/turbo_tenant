@@ -15,3 +15,6 @@ Schedule::command('notifications:send-scheduled')->everyMinute();
 
 // Reconcile pending online payments against Paymob every 5 minutes (recovery for lost webhooks)
 Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
+
+// Email the platform owner a digest of website orders stuck before reaching branch POS
+Schedule::command('pos:alert-stuck-orders')->everyFiveMinutes()->withoutOverlapping();
