@@ -1,6 +1,6 @@
 # Deployment
 
-**Procedure status:** Recommended, derived from repository requirements. The repository has no Dockerfile, IaC, deploy script or deploy workflow, so the hosting choices below are the minimum the code needs. Confirm the items under [Open decisions](#open-decisions).
+**Procedure status:** Recommended, derived from repository requirements. The repository has no Dockerfile, IaC or deploy workflow; the current production server is deployed with [`deploy.sh`](../../../deploy.sh) ([Production web server](production-server.md#after-every-git-pull-on-production)). The hosting choices below are the minimum the code needs. Confirm the items under [Open decisions](#open-decisions).
 
 ## Environments
 
@@ -69,7 +69,7 @@ Create the first operator account for `/central` (for example with `php artisan 
 
 ## Release procedure
 
-On the current production server (CloudPanel, `git pull` in place), follow [Production web server › After every git pull](production-server.md#after-every-git-pull-on-production): it adds the file-ownership, symlink and image checks this generic procedure does not cover.
+On the current production server (CloudPanel, `git pull` in place), run `./deploy.sh` as described in [Production web server › After every git pull](production-server.md#after-every-git-pull-on-production). It runs steps 2 to 4 below plus the file-ownership and symlink fixes this generic procedure does not cover.
 
 1. **Preflight**
    - CI green on the commit (tests, PHPStan, Pint, atlas).

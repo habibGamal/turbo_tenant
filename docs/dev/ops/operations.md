@@ -75,6 +75,10 @@ MAIL_FROM_ADDRESS="your-address@gmail.com"
 MAIL_FROM_NAME="${APP_NAME}"
 ```
 
+### Turning it on
+
+Add the keys above to the production `.env`, then run `./deploy.sh` (or `./deploy.sh --no-pull` when the code is already pulled). It runs `migrate --force`, which creates `pos_stuck_order_alerts`, caches the config, and warns if the scheduler cron is missing ([Production server](production-server.md#after-every-git-pull-on-production)).
+
 ### Scheduler and dry run
 
 The command is scheduled in [routes/console.php](../../../routes/console.php), so the `php artisan schedule:run` cron entry must run every minute ([Queue, workers and scheduler](queue-and-workers.md)). To see what would be sent without sending or recording anything:
