@@ -110,106 +110,68 @@ The global nginx config has `disable_symlinks if_not_owner from=/home/;`. With t
 
 ## After every git pull on production
 
-Run these in order, from the project directory. Steps 1 to 5 protect images; steps 6 to 9 are the normal release steps from [Deployment › Release procedure](deployment.md#release-procedure).
+**Procedure status:** Verified on production on 2026-12-02 (server layout read over SSH; the script was tested against a copy of that layout, not yet run on production).
 
-Two users matter, and on 2026-11-21 they were different:
-
-| Role | User seen on 2026-11-21 | Owns | Check with |
-| --- | --- | --- | --- |
-| Code owner: runs `git pull` | `central_control` | the project directory and the code | `stat -c %U .` |
-| Web user: PHP-FPM, writes uploads, cache and logs | `turbosoftspace-central-control` | `storage/` and everything in it | `stat -c %U storage` |
-
-```bash
-APP_USER=$(stat -c %U .)          # code owner
-WEB_USER=$(stat -c %U storage)    # web user
-```
-
-Run git as the code owner and artisan as the web user, so files artisan creates under `storage/` and `bootstrap/cache/` stay writable by the web app. If the two ever become the same user, even better: use it for everything.
-
-### 1. Pull as the site user, never as root
+Run [`deploy.sh`](../../../deploy.sh) from the project directory, logged in over SSH as `central_control`. It does the `git pull` itself and then every release step, so you do not run `git pull` first:
 
 ```bash
 cd /home/central_control/htdocs/central-control.turbosoftspace.com
-git status --short          # expect nothing, or only public/tenant-storage (see step 2)
-sudo -u "$APP_USER" git pull origin <branch>
+./deploy.sh
 ```
 
-Files git writes get the owner of whoever runs it. Pulling as `root` leaves root-owned files that PHP-FPM cannot write and that nginx's `if_not_owner` rule rejects. Always use the code owner.
+| Option | Use it when |
+| --- | --- |
+| *(none)* | Normal release: pull the current branch, then all steps |
+| `--no-pull` | The code is already where you want it (for example after a manual `git pull`) |
+| `--build` | Force a frontend build even if no frontend file changed |
+| `--down` | A migration locks large tables: the site shows the maintenance page while migrations run. Payment webhooks get 503 during that time |
 
-### 2. Check the `public/tenant-storage` symlink
+The script stops at the first failing step and prints the line that failed. Read the error, fix it, and run it again: every step is safe to repeat.
 
-The repository tracks `public/tenant-storage` as a symlink, and in git it points at a developer's Windows path (`E:/turbo_tenant/storage`). On the server it must point at `../storage`:
+### Server facts the script depends on
 
-```bash
-readlink public/tenant-storage        # must print ../storage
+Read on 2026-12-02. If one of them changes, update the script.
+
+| Fact | Value | Why it matters |
+| --- | --- | --- |
+| SSH / code user | `central_control` (primary group `turbosoftspace-central-control`), no sudo | The script runs git, composer, npm and artisan as this user |
+| Web user (PHP-FPM pool, queue workers) | `turbosoftspace-central-control` | Must be able to write everything the script creates |
+| Shared group | `turbosoftspace-central-control`, directories `770`, files `660` | The script runs with `umask 007` and makes leftover files group-writable |
+| PHP / Composer / Node | PHP 8.4 (`/usr/bin/php`), Composer 2 (`/usr/local/bin`), Node 20 | The frontend is built on the server |
+| Branch | `refactoring` | The script pulls whatever branch is checked out |
+| Queue workers | Supervisor program `laravel-worker` (4 processes, `queue:work database`) | `supervisorctl` needs sudo, so the script uses `php artisan queue:restart` |
+| Scheduler | cron line for `central_control` (below) | Without it `payments:reconcile` and scheduled notifications never run |
+
+Scheduler cron (`crontab -e` as `central_control`; `umask 007` keeps log files writable by the web user):
+
+```text
+* * * * * cd /home/central_control/htdocs/central-control.turbosoftspace.com && umask 007 && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
 
-If it prints anything else (a pull or checkout rewrote it), recreate it:
+### What the script does
 
-```bash
-sudo -u "$APP_USER" ln -sfn ../storage public/tenant-storage
-```
+1. **Pull.** If a tracked file has a local edit, it stops before touching anything, so nobody's server-side change is lost. It resets `public/tenant-storage` and any leftover generated `bootstrap/cache/*.php`, runs `git pull --ff-only`, then starts the freshly pulled copy of itself for the remaining steps.
+2. **Symlinks.** `public/tenant-storage` and the root `tenant-storage` must point at `../storage`. In git the link points at a developer's Windows path, so step 1 resets it and this step puts it back. If they point elsewhere, every tenant image is a 404 ([incident above](#incident-2026-11-21-every-tenant-image-returned-404)).
+3. **`composer install --optimize-autoloader`.** Dev packages stay installed: creating a store runs `DatabaseSeeder`, which uses model factories. The debug bar only switches on when `APP_DEBUG=true`.
+4. **Frontend.** Runs `npm run build` only when something under `resources/js`, `resources/css`, `package*.json` or the Vite, TypeScript and Tailwind configs changed since the last build. The last built commit is stored in `storage/app/deploy/frontend-commit`. It runs `npm ci` first when `package*.json` changed or `node_modules` is missing. `public/build` is not in git.
+5. **Migrations, all three scopes:** `migrate`, `tenants:migrate` and `tenants:plugin:migrate`, each with `--force`. `tenants:plugin:migrate` is easy to forget and is required: on 2026-11-21 the POS job failed with `MissingAttributeException` on `branches.pos_api_key` because the PosIntegration plugin migration had not run. `config/essentials.php` makes models strict in every environment, so a missing column throws instead of returning null.
+6. **Caches:** `plugin:discover`, `optimize:clear`, `optimize`. If `optimize` fails, the caches are cleared again and the script warns instead of stopping, because the migrations already ran.
+7. **`queue:restart`.** Supervisor restarts each worker after its current job, so the workers pick up the new code ([Queue, workers and scheduler](queue-and-workers.md)).
+8. **Permissions.** Gives the group write access to any file or directory this user owns under `storage/`, `bootstrap/cache/`, `public/build/` and `public/vendor/`.
+9. **Checks.** Prints a warning, without failing, when `https://central-control.turbosoftspace.com/up` is not 200, the scheduler cron is missing, or `APP_DEBUG` is on. It also prints the number of failed jobs. Override the checked URL with `DEPLOY_CHECK_URL`.
 
-Do not commit the server's version of this symlink back to the repository.
+Only one deploy runs at a time (lock file `storage/app/deploy/deploy.lock`). Never run the script as `root`: files root creates cannot be written by the site.
 
-### 3. Fix symlink ownership if the link was recreated
+### Checks the script does not do
 
-```bash
-stat -c '%U %N' public/tenant-storage tenant-storage storage
-sudo chown -h "$WEB_USER:$WEB_USER" public/tenant-storage tenant-storage
-```
-
-With `disable_symlinks off;` in the vhost this is no longer strictly required, but it keeps the server correct even if the vhost is regenerated by CloudPanel. Never `chown -R` `storage/` to the code owner: PHP-FPM writes uploads there as the web user.
-
-### 4. Test and reload nginx (only if the vhost changed)
-
-```bash
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-`nginx -t` must say `syntax is ok` and `test is successful`. A `conflicting server name ","` warning means a stray comma in a `server_name` ([see above](#stray-commas-in-server-names)).
-
-### 5. Verify one image per domain
-
-Pick one real image path per store and check every domain of that store, on the public port and on the backend:
-
-```bash
-IMG=/images/products/<a real file>.webp
-for host in kofe2.turbosoftspace.com kofe-coffeeshop.com; do
-  curl -sk -o /dev/null -w "$host 443:  %{http_code} %{content_type}\n" "https://$host$IMG"
-  curl -s  -o /dev/null -w "$host 8080: %{http_code} %{content_type}\n" -H "Host: $host" "http://127.0.0.1:8080$IMG"
-done
-sudo grep -c "Too many levels of symbolic links" /home/central_control/logs/nginx/error.log
-```
-
-Every line must be `200 image/...`. Use `-H 'Cache-Control: no-cache'` or a private browser window when checking in a browser: a cached image hides a 404. The error-log path is CloudPanel's default; adjust if the vhost's log directive points elsewhere. The count must not grow after the deploy.
-
-### 6. Migrations (all three scopes)
-
-```bash
-sudo -u "$WEB_USER" php artisan migrate --force
-sudo -u "$WEB_USER" php artisan tenants:migrate --force
-sudo -u "$WEB_USER" php artisan tenants:plugin:migrate --force
-```
-
-`tenants:plugin:migrate` is easy to forget and is required: on 2026-11-21 the POS job failed with `MissingAttributeException` on `branches.pos_api_key` because the PosIntegration plugin migration had not run. `config/essentials.php` makes models strict in every environment, so a missing column throws instead of returning null.
-
-### 7. Plugin manifest and caches
-
-```bash
-sudo -u "$WEB_USER" php artisan plugin:discover
-sudo -u "$WEB_USER" php artisan optimize:clear
-sudo -u "$WEB_USER" php artisan optimize
-```
-
-### 8. Restart queue workers
-
-```bash
-sudo -u "$WEB_USER" php artisan queue:restart
-```
-
-Workers keep running old code until they get this signal ([Queue, workers and scheduler](queue-and-workers.md)).
-
-### 9. Smoke test
-
-`GET https://<central>/up` returns 200, one storefront loads with images, and `php artisan queue:failed` shows nothing new. The full list is in [Deployment › Release procedure](deployment.md#release-procedure).
+- **nginx.** Only needed after a vhost change: `sudo nginx -t && sudo systemctl reload nginx` (needs a sudo user). `nginx -t` must say `syntax is ok` and `test is successful`. A `conflicting server name ","` warning means a stray comma in a `server_name` ([see above](#stray-commas-in-server-names)).
+- **Images on every domain** after a vhost or symlink change:
+  ```bash
+  IMG=/images/products/<a real file>.webp
+  for host in kofe2.turbosoftspace.com kofe-coffeeshop.com; do
+    curl -sk -o /dev/null -w "$host 443:  %{http_code} %{content_type}\n" "https://$host$IMG"
+    curl -s  -o /dev/null -w "$host 8080: %{http_code} %{content_type}\n" -H "Host: $host" "http://127.0.0.1:8080$IMG"
+  done
+  ```
+  Every line must be `200 image/...`. Use a private browser window when checking in a browser: a cached image hides a 404.
+- **Smoke test:** one storefront loads with images, and an admin can sign in at `/admin`. The full list is in [Deployment › Release procedure](deployment.md#release-procedure).
