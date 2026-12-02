@@ -5,12 +5,8 @@ The project has no release tags; history is grouped by month from the git log on
 
 ## [Unreleased]
 
-### Fixed
-- A wrong branch POS key (POS answers 401/403) now fails the delivery at once with «مفتاح الربط مع نقطة البيع غير صحيح.» instead of being retried for 24 hours ([docs](docs/dev/features/pos-integration.md)).
-- Coupon error messages are translated on the server (Arabic and English) and follow the storefront language sent as `Accept-Language`, so «coupon used up» and «minimum order» no longer reach Arabic customers in English ([docs](docs/dev/features/coupons.md)).
-- The cart API keeps `notes` on regular products; they reach the order item and the POS ([docs](docs/dev/features/cart.md)).
-
 ### Added
+- Lost Paymob webhook recovery: added `PaymobService::inquire(Order $order)` using Paymob's Retrieve Intention endpoint (`GET /v1/intention/element/{publicKey}/{clientSecret}/`, storing `client_secret` and intention metadata in `orders.payment_data`), shared `PaymentWebhookService::applyInquiry()` / `PaymentInquiryService` idempotent transition path recording `event_type = 'INQUIRY'` in `payment_events` and `confirmation_source = 'inquiry'`, scheduled `payments:reconcile` command every 5 minutes for pending online orders aged 10 minutes–48 hours (per active tenant, 25/run cap, 5-minute per-order cooldown), synchronous callback inquiry on `PaymentCallbackService::handleCallback()`, and Filament `ViewOrder` header action **«تحقق من الدفع»** contributed cleanly via `OrderViewHeaderActionContributor` ([docs](docs/dev/integrations/paymob.md), [payments](docs/dev/features/payments.md)).
 - POS returns reach the website (`POST /api/order-return`): a full return makes the order «مرتجع» with payment «مسترجع»; a partial return keeps it «مكتمل» and records the returned lines and amount («مسترد جزئياً»). Edits the cashier makes to an accepted cash order (`POST /api/order-update`) update the website totals. The admin order page lists them under «تغييرات نقطة البيع» ([docs](docs/dev/features/pos-integration.md)).
 - Catalog push from the products-source POS (`POST /api/pos-catalog`): a POS price or on/off change updates every linked website product; a website discount is kept ([docs](docs/dev/features/pos-integration.md)).
 - «فرق سعر بين الموقع ونقطة البيع» alert on the POS price sync page when website and POS prices differ.
@@ -46,9 +42,11 @@ The project has no release tags; history is grouped by month from the git log on
 - Coupons can target line types (e.g. packages).
 
 ### Fixed
+- A wrong branch POS key (POS answers 401/403) now fails the delivery at once with «مفتاح الربط مع نقطة البيع غير صحيح.» instead of being retried for 24 hours ([docs](docs/dev/features/pos-integration.md)).
+- Coupon error messages are translated on the server (Arabic and English) and follow the storefront language sent as `Accept-Language`, so «coupon used up» and «minimum order» no longer reach Arabic customers in English ([docs](docs/dev/features/coupons.md)).
+- The cart API keeps `notes` on regular products; they reach the order item and the POS ([docs](docs/dev/features/cart.md)).
 - Double-submit order placement: `PlaceOrderService` now locks the customer's cart row (`SELECT ... FOR UPDATE`) via `CartServiceInterface::lockAndGetLines` inside the order transaction, stores optional `Idempotency-Key` headers on `orders.idempotency_key` (new `OrderManagement` migration) to replay matching orders for the same customer (`HTTP 200`), refuses parallel empty-cart submits with `422` («تم تقديم هذا الطلب بالفعل.»), and the default checkout guards in-flight submits while sending `Idempotency-Key` ([docs](docs/dev/features/checkout-and-orders.md)).
 - Server-side enforcement of `online_payments_enabled`: `PlaceOrderRequest` and `ValidateOnlinePaymentAvailablePipe` now reject online payment methods with `422` («الدفع الإلكتروني غير متاح حالياً.») through `OnlinePaymentAvailability` (`order.payment.availability` tag provided by `PaymentProcessingOnlineAvailability`) when disabled or `payment-processing` is inactive ([docs](docs/dev/features/payments.md)).
-- Lost Paymob webhook recovery: added `PaymobService::inquire(Order $order)` using Paymob's Retrieve Intention endpoint (`GET /v1/intention/element/{publicKey}/{clientSecret}/`, storing `client_secret` and intention metadata in `orders.payment_data`), shared `PaymentWebhookService::applyInquiry()` / `PaymentInquiryService` idempotent transition path recording `event_type = 'INQUIRY'` in `payment_events` and `confirmation_source = 'inquiry'`, scheduled `payments:reconcile` command every 5 minutes for pending online orders aged 10 minutes–48 hours (per active tenant, 25/run cap, 5-minute per-order cooldown), synchronous callback inquiry on `PaymentCallbackService::handleCallback()`, and Filament `ViewOrder` header action **«تحقق من الدفع»** contributed cleanly via `OrderViewHeaderActionContributor` ([docs](docs/dev/integrations/paymob.md), [payments](docs/dev/features/payments.md)).
 - POS orders: the chosen size (variant) now always reaches the POS in the item notes («النوع»), even when the size is mapped to a POS item; before, a mapped size was dropped and the cashier could not see it ([docs](docs/dev/pos-website-link.md)).
 - Takeaway web orders can be completed: the POS status callback (and the already-received catch-up) now accepts `processing → completed` for `web_takeaway` orders. Before, the website answered 409 and the POS rolled its completion back ([docs](docs/dev/pos-website-link.md#contract)).
 - Meta Purchase (Pixel and Conversions API): weighted lines are sent as quantity 1 (not a fractional kg quantity) at the catalog unit price, and `num_items` counts each weighted line as one unit ([docs](docs/dev/features/meta-marketing.md)).
@@ -65,6 +63,9 @@ The project has no release tags; history is grouped by month from the git log on
 ### Upgrade notes
 - Run `php artisan plugin:discover` and `php artisan tenants:plugin:migrate --force` so active plugins get their new tenant tables (notably POS delivery tracking and Meta tables).
 - Set `DB_QUEUE_CONNECTION` to the central connection; restart queue workers after deploying.
+- Run `php artisan tenants:plugin:migrate --force` for the new tenant tables and columns: `orders.idempotency_key` (double submit) and `order_pos_changes` (POS returns and edits).
+- Run the Laravel scheduler every minute (`* * * * * php artisan schedule:run`): `payments:reconcile` (lost Paymob webhooks) runs every 5 minutes from it.
+- If the server uses an optimized class map, run `composer dump-autoload -o` after pulling (new classes; a stale class map gives a 500 on every page).
 
 ## 2026-10 (untagged)
 
