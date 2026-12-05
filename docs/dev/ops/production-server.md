@@ -108,6 +108,24 @@ The global nginx config has `disable_symlinks if_not_owner from=/home/;`. With t
 
 **Verification done.** `nginx -t` passed and nginx was reloaded. `kofe2.turbosoftspace.com` and `kofe-coffeeshop.com` returned `200 image/webp` on 443 and on the 8080 backend, for both site images and product images; `/storage/images/...` returned 200; a missing image returned a clean 404. The symlink ownership was then broken again on purpose to simulate a redeploy, and images still returned 200. A public request through real DNS (`https://kofe-coffeeshop.com/images/...`) returned `200 image/webp`. No `Too many levels of symbolic links` errors after the reload.
 
+## Incident 2026-12-05: 419 on tenant admin login
+
+**Symptom.** Submitting the store admin login form on `https://kofe-coffeeshop.com/admin/login` returned 419 «Page Expired». `POST /livewire/update` returned 419 on every tenant domain.
+
+**Root cause.** `AppServiceProvider` registered the Livewire update route (`livewire/update`) with tenancy middleware only when the request host was not a central domain. `deploy.sh` runs `php artisan optimize` from the CLI, where the host is `localhost`, which is in `tenancy.central_domains`. So the route cache held `livewire/update` with only `web`. The login page itself initialises tenancy, so its session and CSRF token live in the tenant database (`SESSION_DRIVER=database`). The Livewire POST did not initialise tenancy, read the session from the central database, found nothing and failed the CSRF check.
+
+**Fix.** `livewire/update` and the Livewire file preview route are now always registered with `web`, `universal` and `InitializeTenancyByDomain`, whatever the host that boots the app. The `universal` group lets the same route serve central domains (the `/central` panel) without a tenant. `tests/Feature/Routing/TenantAwareLivewireRoutesTest.php` boots the app like the console does and fails if the route loses its tenancy middleware.
+
+**Rule.** Never decide which routes or route middleware exist from `request()` (host, scheme, headers) inside a service provider. Route caching runs in the CLI and freezes whatever the CLI request produced. Use the `universal` middleware group for routes shared by central and tenant domains.
+
+**Check after a deploy.**
+
+```bash
+php artisan route:list --path=livewire/update -v
+```
+
+The output must list `universal` and `Stancl\Tenancy\Middleware\InitializeTenancyByDomain` under `livewire/update`.
+
 ## After every git pull on production
 
 **Procedure status:** Verified on production on 2026-12-02 (server layout read over SSH; the script was tested against a copy of that layout, not yet run on production).

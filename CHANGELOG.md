@@ -44,6 +44,7 @@ The project has no release tags; history is grouped by month from the git log on
 - Coupons can target line types (e.g. packages).
 
 ### Fixed
+- Store admin login no longer fails with 419 «Page Expired» after a deploy: `livewire/update` and the Livewire file preview route always carry `universal` + `InitializeTenancyByDomain`, so the route cache built by `php artisan optimize` (run from the CLI on a central host) keeps tenancy on them ([docs](docs/dev/ops/production-server.md#incident-2026-12-05-419-on-tenant-admin-login)).
 - `deploy.sh` no longer resets and recreates `public/tenant-storage` on every pull (it uses `git update-index --skip-worktree`), and warns when a tenant-storage link's owner differs from `storage/`. The first production run recreated the link as the SSH user and every tenant image returned 404 ([docs](docs/dev/ops/production-server.md#what-the-script-does)).
 - A wrong branch POS key (POS answers 401/403) now fails the delivery at once with «مفتاح الربط مع نقطة البيع غير صحيح.» instead of being retried for 24 hours ([docs](docs/dev/features/pos-integration.md)).
 - Coupon error messages are translated on the server (Arabic and English) and follow the storefront language sent as `Accept-Language`, so «coupon used up» and «minimum order» no longer reach Arabic customers in English ([docs](docs/dev/features/coupons.md)).
@@ -64,6 +65,7 @@ The project has no release tags; history is grouped by month from the git log on
 - Guest payment callback **View Order** (`عرض الطلب`) and secondary links now route guests directly to signed order tracking (`/orders/track?order_number=...&token=...`) instead of `/orders/:id` ("Sign in to view your orders") ([docs](docs/dev/features/payments.md#how-it-works)).
 
 ### Upgrade notes
+- Rebuild the route cache after pulling the 419 login fix: `./deploy.sh` does it (it runs `php artisan optimize`); otherwise run `php artisan optimize:clear && php artisan optimize` as the deploy user.
 - Run `php artisan plugin:discover` and `php artisan tenants:plugin:migrate --force` so active plugins get their new tenant tables (notably POS delivery tracking and Meta tables).
 - Set `DB_QUEUE_CONNECTION` to the central connection; restart queue workers after deploying.
 - Run `php artisan tenants:plugin:migrate --force` for the new tenant tables and columns: `orders.idempotency_key` (double submit) and `order_pos_changes` (POS returns and edits).
