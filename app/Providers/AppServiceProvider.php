@@ -16,6 +16,13 @@ use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 final class AppServiceProvider extends ServiceProvider
 {
     /**
+     * Middleware for routes served on both central and tenant domains.
+     *
+     * @var list<string>
+     */
+    public const TENANT_AWARE_MIDDLEWARE = ['web', 'universal', InitializeTenancyByDomain::class];
+
+    /**
      * Register any application services.
      */
     public function register(): void
@@ -37,14 +44,16 @@ final class AppServiceProvider extends ServiceProvider
         }
         Vite::prefetch(concurrency: 3);
 
-        // Only configure tenant-specific Livewire routes if not on central domain
-        if (! $this->isCentralDomain()) {
-            Livewire::setUpdateRoute(function ($handle) {
-                return Route::post('/livewire/update', $handle)
-                    ->middleware(['web', InitializeTenancyByDomain::class]);
-            });
-            FilePreviewController::$middleware = ['web', 'universal', InitializeTenancyByDomain::class];
-        }
+        // Always register the Livewire update route with tenancy middleware. Never gate this on the
+        // request host: `php artisan optimize` / `route:cache` runs in the CLI where the host is
+        // "localhost" (a central domain), so a host check would cache the route WITHOUT tenancy and
+        // tenant Filament logins would fail with 419 (session/CSRF read from the central database).
+        // The 'universal' group lets InitializeTenancyByDomain skip central domains (UniversalRoutes).
+        Livewire::setUpdateRoute(function ($handle) {
+            return Route::post('/livewire/update', $handle)
+                ->middleware(self::TENANT_AWARE_MIDDLEWARE);
+        });
+        FilePreviewController::$middleware = self::TENANT_AWARE_MIDDLEWARE;
 
         if (request()->isSecure() || request()->header('X-Forwarded-Proto') === 'https') {
             URL::forceScheme('https');
@@ -55,18 +64,7 @@ final class AppServiceProvider extends ServiceProvider
         $this->app->booted(function (): void {
             Route::get('/sanctum/csrf-cookie', function () {
                 return response()->noContent()->header('X-CSRF-TOKEN', csrf_token());
-            })->middleware(['web', 'universal', InitializeTenancyByDomain::class])->name('sanctum.csrf-cookie');
+            })->middleware(self::TENANT_AWARE_MIDDLEWARE)->name('sanctum.csrf-cookie');
         });
-    }
-
-    /**
-     * Check if the current request is on a central domain.
-     */
-    private function isCentralDomain(): bool
-    {
-        $centralDomains = config('tenancy.central_domains', []);
-        $host = request()->getHost();
-
-        return in_array($host, $centralDomains, true);
     }
 }
