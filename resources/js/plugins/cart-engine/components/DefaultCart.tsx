@@ -218,7 +218,7 @@ export default function DefaultCart() {
                                         onClick={() =>
                                             updateItemMutation.mutate({
                                                 itemId: item.id,
-                                                payload: { quantity: String(Math.max(1, currentQty - 1)) },
+                                                payload: { quantity: String(Math.max(item.product?.min_order_quantity ?? 1, currentQty - 1)) },
                                             })
                                         }
                                         className="p-1.5 hover:bg-muted disabled:opacity-30"

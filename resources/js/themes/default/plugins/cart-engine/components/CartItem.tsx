@@ -360,7 +360,7 @@ export default function CartItem({
                                 isUpdating ||
                                 (!isPackage && item.product?.sell_by_weight
                                     ? item.weight_multiplier <= 1
-                                    : item.quantity <= 1)
+                                    : item.quantity <= Math.max(1, item.product?.min_order_quantity ?? 1))
                             }
                         >
                             <Minus className="h-3.5 w-3.5" />
@@ -383,6 +383,16 @@ export default function CartItem({
                         </Button>
                     </div>
                     <div className="text-end shrink-0 ms-auto">
+                        {Number(item.offer_discount) > 0 && (
+                            <div data-testid="cart-item-offer" className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                {item.offer_label}
+                            </div>
+                        )}
+                        {Number(item.offer_discount) > 0 && (
+                            <span data-testid="cart-item-list-total" className="me-2 text-xs text-muted-foreground line-through whitespace-nowrap">
+                                {format(item.list_subtotal)}
+                            </span>
+                        )}
                         <span className="text-sm sm:text-base font-bold whitespace-nowrap">
                             {format((item as any).total ?? item.subtotal)}
                         </span>

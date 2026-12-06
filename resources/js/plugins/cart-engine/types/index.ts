@@ -26,6 +26,7 @@ export interface CartProduct {
     name_ar?: string;
     image?: string;
     sell_by_weight?: boolean;
+    min_order_quantity?: number;
     weight_option?: any;
 }
 
@@ -76,6 +77,10 @@ export interface CartItem {
     price: number;
     extras_total: number;
     subtotal: number;
+    /** Money a product offer took off this line; `subtotal` is already net of it. */
+    offer_discount?: number;
+    offer_label?: string | null;
+    list_subtotal?: number;
 }
 
 export interface Cart {

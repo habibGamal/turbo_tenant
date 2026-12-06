@@ -56,7 +56,7 @@ flowchart TB
 | Path | Owns |
 | --- | --- |
 | [`app/Core/Plugins`](../../app/Core/Plugins) | Plugin kernel: manifest loading, registry and cache, dependency sort, per-tenant lifecycle, `plugin.active` middleware, route helpers, contribution resolver, shared contracts |
-| [`app/Plugins/*`](../../app/Plugins) | 18 feature plugins. Each has `plugin.json`, a ServiceProvider, `routes/tenant.php`, `src/` (models, services, controllers, Filament resources, settings sections), `database/migrations/tenant`, and optionally a `*Plugin` class with tenant hooks |
+| [`app/Plugins/*`](../../app/Plugins) | 19 feature plugins. Each has `plugin.json`, a ServiceProvider, `routes/tenant.php`, `src/` (models, services, controllers, Filament resources, settings sections), `database/migrations/tenant`, and optionally a `*Plugin` class with tenant hooks |
 | [`app/Providers`](../../app/Providers) | Host boot: tenancy events, plugin registration, the two Filament panels |
 | [`app/Http`](../../app/Http) | Host-owned endpoints: storefront bootstrap, auth, profile, API error envelope (`ApiResponse`) |
 | [`app/Filament`](../../app/Filament) | Central `TenantResource`, tenant `ManagePlugins` marketplace, `UserResource`, setup checklist widget |
@@ -159,9 +159,10 @@ The API client ([client.ts](../../resources/js/core/api/client.ts)) uses same-or
 | `order.placement.response` | Add fields to the place-order response | guest-checkout, meta-marketing |
 | `order.payment-status.response` | Add fields to the payment-status response | guest-checkout |
 | `cart-engine.line-types` | New kinds of cart lines | combo-packages |
+| `cart-engine.price-adjusters` | Reduce the price of a product cart line (offers) | product-offers |
 | `catalog.line-references`, `catalog-products.product-deletion-guards` | Reference/protect products from other plugins | combo-packages |
 | `catalog.product.form`, `catalog.extra-option.form`, `admin.form.combo-packages.package`, `admin.form.locations-delivery.branch` | Add fields to admin forms | pos-integration |
-| `catalog.product.details` | Add data to product detail responses | product-reviews |
+| `catalog.product.details` | Add data to product detail responses | product-reviews, combo-packages, product-offers |
 | `admin.setup-checklist`, `admin.users.table.columns` | Dashboard checklist items, user table columns | store-settings, catalog-products, order-management |
 
 Order validation and pricing are pipelines that plugins extend in `bootForTenant()` via [`OrderPipelineRegistrar`](../../app/Plugins/OrderManagement/src/Contracts/OrderPipelineRegistrar.php) (see [Checkout and orders](features/checkout-and-orders.md#how-it-works)). Cross-plugin reactions use domain events (`OrderCreated`, `OrderFinalized`, `OrderPaymentCompleted`, `OrderPaymentFailed`, `OrderStatusUpdated`) with listeners declared in each `plugin.json`.

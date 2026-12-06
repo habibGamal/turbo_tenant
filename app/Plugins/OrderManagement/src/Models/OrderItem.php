@@ -34,6 +34,8 @@ final class OrderItem extends Model
         'quantity',
         'unit_price',
         'total',
+        'offer_discount',
+        'offer_label',
     ];
 
     public function order(): BelongsTo

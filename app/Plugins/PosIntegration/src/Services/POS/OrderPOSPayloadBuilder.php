@@ -63,7 +63,10 @@ final class OrderPOSPayloadBuilder implements OrderPOSPayloadBuilderInterface
             'subTotal' => (float) $order->sub_total,
             'tax' => (float) $order->tax,
             'service' => (float) ($order->delivery_fee + $order->service),
-            'discount' => (float) $order->discount,
+            // Order discounts (coupon) plus what product offers already took off the lines:
+            // the POS prices the items at its own list prices, so it needs the total discount
+            // to tell an intended offer from a price gap between the website and the POS.
+            'discount' => round((float) $order->discount + (float) $order->items->sum('offer_discount'), 2),
             'total' => (float) $order->total,
             'items' => $orderItems,
         ];

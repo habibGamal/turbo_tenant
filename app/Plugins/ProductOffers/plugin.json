@@ -1,0 +1,17 @@
+{
+  "id": "product-offers",
+  "name": "Product Offers",
+  "version": "1.0.0",
+  "category": "marketing",
+  "description": "Per-product offer rules: a discount valid until a date and quantity-tier discounts, applied automatically in the cart and at checkout.",
+  "author": "Turbo Tenant Team",
+  "is_core": false,
+  "dependencies": [
+    "catalog-products",
+    "cart-engine"
+  ],
+  "providers": [
+    "App\\Plugins\\ProductOffers\\ProductOffersServiceProvider"
+  ],
+  "tenant_scoped": []
+}

@@ -10,6 +10,7 @@ import { useTenant } from "@/core/context/TenantContext";
 import { hasActiveDiscount, getEffectivePrice } from "@/lib/pricing";
 import { useFormatMoney } from "@/lib/money";
 import { formatReviewsCount } from "@/lib/arabicPlural";
+import { Tag } from "lucide-react";
 
 interface ProductInfoProps {
     product: NormalizedProduct | Product;
@@ -102,6 +103,32 @@ export default function ProductInfo({ product, totalPrice }: ProductInfoProps) {
                     </div>
                 )}
             </div>
+
+            {/* Offers valid right now */}
+            {product.offers && product.offers.length > 0 && (
+                <div data-testid="product-offers" className="flex flex-wrap gap-2">
+                    {product.offers.map((offer) => (
+                        <div
+                            key={offer.id}
+                            data-testid="product-offer"
+                            className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs sm:text-sm text-emerald-700 dark:text-emerald-300"
+                        >
+                            <Tag className="h-4 w-4 shrink-0" />
+                            <span className="font-medium">{offer.label}</span>
+                            {offer.ends_at && (
+                                <span className="text-muted-foreground">
+                                    {t("offerEndsAt", {
+                                        date: new Date(offer.ends_at).toLocaleString(i18n.language === "ar" ? "ar-EG" : "en-GB", {
+                                            dateStyle: "medium",
+                                            timeStyle: "short",
+                                        }),
+                                    })}
+                                </span>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
 
             {shippingNotice && (
                 <div

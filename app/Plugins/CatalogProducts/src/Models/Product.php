@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $category_id
  * @property bool $is_active
  * @property bool $sell_by_weight
+ * @property int $min_order_quantity
  * @property int|null $weight_options_id
  * @property int|null $variants_count
  * @property-read Category|null $category
@@ -54,6 +55,7 @@ final class Product extends Model
         'is_active',
         'sell_by_weight',
         'weight_options_id',
+        'min_order_quantity',
     ];
 
     protected $appends = [
@@ -133,6 +135,19 @@ final class Product extends Model
             ->orderBy('sort_order');
     }
 
+    /**
+     * The smallest quantity a customer may order. Products sold by weight are ordered
+     * in weight packs, so they have no quantity minimum.
+     */
+    public function minimumOrderQuantity(): int
+    {
+        if ($this->sell_by_weight) {
+            return 1;
+        }
+
+        return max(1, (int) ($this->min_order_quantity ?? 1));
+    }
+
     public function getPriceAttribute()
     {
         return $this->price_after_discount ?? $this->base_price;
@@ -170,6 +185,7 @@ final class Product extends Model
             'price_after_discount' => 'float',
             'is_active' => 'boolean',
             'sell_by_weight' => 'boolean',
+            'min_order_quantity' => 'integer',
             'min_selections' => 'integer',
             'max_selections' => 'integer',
             'allow_multiple' => 'boolean',

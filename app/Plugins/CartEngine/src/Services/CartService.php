@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Plugins\CartEngine\src\Services;
 
 use App\Core\Plugins\Contracts\GuestCustomer;
+use App\Core\Plugins\Services\PluginContributions;
 use App\Models\User;
+use App\Plugins\CartEngine\src\Contracts\CartLinePriceAdjuster;
 use App\Plugins\CartEngine\src\DTOs\CartLine;
 use App\Plugins\CartEngine\src\DTOs\CartLineExtra;
 use App\Plugins\CartEngine\src\Exceptions\CartItemNotFound;
@@ -30,6 +32,7 @@ final class CartService implements CartServiceInterface
         private readonly ProductValidatorInterface $validator,
         private readonly CartPriceCalculatorInterface $calculator,
         private readonly CartLineTypeRegistry $lineTypeRegistry,
+        private readonly ?PluginContributions $contributions = null,
     ) {}
 
     public function getCartCount(User|GuestCustomer|null $user): int
@@ -74,6 +77,7 @@ final class CartService implements CartServiceInterface
         ?string $notes = null
     ): array {
         $this->validator->validateOptions($productId, $variantId, $weightOptionValueId, $extras);
+        $this->validator->validateQuantity($productId, (float) $quantity);
 
         $cart = $this->contextResolver->resolveOrCreateCart($user);
 
@@ -151,6 +155,10 @@ final class CartService implements CartServiceInterface
                     ]);
                 }
             }
+        }
+
+        if ($cartItem->isProductLine() && $quantity !== null) {
+            $this->validator->validateQuantity((int) $cartItem->product_id, (float) $quantity);
         }
 
         if ($cartItem->isProductLine() && $weightOptionValueId !== null) {
@@ -337,7 +345,9 @@ final class CartService implements CartServiceInterface
 
         // Totals come from the calculator so the pricing rule lives in one place.
         $extrasUnitTotal = $this->calculator->calculateExtrasTotal($item);
-        $subtotal = $this->calculator->calculateSubtotal($item);
+        $listSubtotal = $this->calculator->calculateSubtotal($item);
+        [$offerDiscount, $offerLabel] = $this->priceAdjustment($item, $listSubtotal, $unitPrice, $finalQuantity);
+        $subtotal = round($listSubtotal - $offerDiscount, 2);
 
         $extras = [];
         foreach ($item->extras as $extra) {
@@ -384,7 +394,32 @@ final class CartService implements CartServiceInterface
             referenceId: $item->line_reference_id !== null ? (int) $item->line_reference_id : null,
             components: [],
             couponEligible: true,
+            offerDiscount: $offerDiscount,
+            offerLabel: $offerLabel,
         );
+    }
+
+    /**
+     * The first active price adjuster that applies wins (offers do not stack).
+     *
+     * @return array{0: float, 1: string|null} money taken off the line and why
+     */
+    private function priceAdjustment(CartItem $item, float $listSubtotal, float $unitPrice, float $finalQuantity): array
+    {
+        $contributions = $this->contributions ?? app(PluginContributions::class);
+
+        foreach ($contributions->active('cart-engine.price-adjusters') as $adjuster) {
+            if (! $adjuster instanceof CartLinePriceAdjuster) {
+                continue;
+            }
+
+            $adjustment = $adjuster->adjust($item, $listSubtotal, $unitPrice, $finalQuantity);
+            if ($adjustment !== null && $adjustment->discount > 0) {
+                return [round(min($adjustment->discount, $listSubtotal), 2), $adjustment->label];
+            }
+        }
+
+        return [0.0, null];
     }
 
     private function findOwnedItemOrFail(User|GuestCustomer|null $user, string|int $itemId): CartItem

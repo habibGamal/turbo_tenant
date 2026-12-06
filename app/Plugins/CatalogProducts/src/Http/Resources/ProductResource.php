@@ -44,6 +44,7 @@ final class ProductResource extends JsonResource
             'price' => $this->price,
             'is_active' => $this->is_active,
             'sell_by_weight' => $this->sell_by_weight,
+            'min_order_quantity' => $this->resource->minimumOrderQuantity(),
             'category' => $this->category ? new CategoryResource($this->category) : null,
             'variants' => VariantResource::collection($this->whenLoaded('variants')),
             'extra_option' => $this->extraOption ? new ExtraOptionResource($this->extraOption, $this->resource) : null,

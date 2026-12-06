@@ -89,7 +89,8 @@ export default function ThemedCart() {
         itemId: number | string,
         currentQuantity: number | string,
         sellByWeight: boolean = false,
-        currentMultiplier: number = 1
+        currentMultiplier: number = 1,
+        minQuantity: number = 1
     ) => {
         if (sellByWeight) {
             if (currentMultiplier > 1) {
@@ -97,7 +98,7 @@ export default function ThemedCart() {
             }
         } else {
             const current = typeof currentQuantity === 'number' ? currentQuantity : parseFloat(currentQuantity);
-            if (current > 1) {
+            if (current - 1 >= Math.max(1, minQuantity)) {
                 handleUpdateQuantity(itemId, (current - 1).toString());
             }
         }
@@ -261,7 +262,8 @@ export default function ThemedCart() {
                                                 item.id,
                                                 item.quantity,
                                                 item.product?.sell_by_weight ?? false,
-                                                item.weight_multiplier
+                                                item.weight_multiplier,
+                                                item.product?.min_order_quantity ?? 1
                                             )
                                         }
                                         onWeightChange={(value) =>

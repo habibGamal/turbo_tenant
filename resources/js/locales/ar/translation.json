@@ -521,5 +521,7 @@
   "freeShippingUnlocked": "طلبك مؤهل للشحن المجاني!",
   "freeShippingOver": "شحن مجاني للطلبات فوق {{amount}}",
   "nationwideShippingAvailable": "متاح الشحن لجميع المحافظات",
-  "chatOnWhatsApp": "تواصل معنا عبر واتساب"
+  "chatOnWhatsApp": "تواصل معنا عبر واتساب",
+  "minOrderQuantityNote": "الحد الأدنى لطلب هذا المنتج: {{quantity}}",
+  "offerEndsAt": "ينتهي العرض في {{date}}"
 }

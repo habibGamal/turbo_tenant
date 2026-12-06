@@ -53,6 +53,24 @@ final class ProductValidator implements ProductValidatorInterface
         }
     }
 
+    public function validateQuantity(?int $productId, float $quantity): void
+    {
+        $product = $productId !== null ? Product::query()->find($productId) : null;
+
+        // Weighed items carry the weight in `quantity`; they have no quantity minimum.
+        if ($product === null || $product->sell_by_weight) {
+            return;
+        }
+
+        $minimum = $product->minimumOrderQuantity();
+
+        if ($quantity < $minimum) {
+            throw ValidationException::withMessages([
+                'quantity' => ["الحد الأدنى لطلب هذا المنتج هو {$minimum}."],
+            ]);
+        }
+    }
+
     public function validateUpdateWeightOption(?int $productId, ?int $weightOptionValueId): void
     {
         if ($productId === null) {

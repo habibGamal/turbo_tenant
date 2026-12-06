@@ -110,6 +110,7 @@ final class CartItemResource extends JsonResource
                 'name_ar' => $line->productNameAr,
                 'image' => $line->productImage,
                 'sell_by_weight' => $line->sellByWeight,
+                'min_order_quantity' => $product?->minimumOrderQuantity() ?? 1,
                 'weight_option' => $weightOptionData,
             ];
 
@@ -129,6 +130,9 @@ final class CartItemResource extends JsonResource
             'price' => $line->unitPrice,
             'extras_total' => $line->type !== 'product' ? 0.0 : $line->extrasUnitTotal,
             'subtotal' => $line->subtotal,
+            'offer_discount' => $line->offerDiscount,
+            'offer_label' => $line->offerLabel,
+            'list_subtotal' => round($line->subtotal + $line->offerDiscount, 2),
         ];
     }
 }

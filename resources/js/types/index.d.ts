@@ -94,6 +94,8 @@ export interface Product {
     category_id?: number;
     is_active?: boolean;
     sell_by_weight?: boolean;
+    min_order_quantity?: number;
+    offers?: import('@/lib/offers').ProductOffer[];
     weight_option?: WeightOption;
     category?: Category;
     categoryAr?: string;
