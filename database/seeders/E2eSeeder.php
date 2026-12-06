@@ -84,6 +84,23 @@ final class E2eSeeder extends Seeder
                     }
                 }
             }
+            // Offer and minimum-quantity fixtures (product-offers plugin; see tests/e2e/plugins/product-offers).
+            foreach ([901 => ['E2E Offer Mug', 100, 1], 902 => ['E2E Bulk Cup', 50, 3]] as $id => [$name, $price, $minimum]) {
+                $product = Product::unguarded(fn () => Product::updateOrCreate(['id' => $id], [
+                    'name' => $name, 'description' => 'E2E offer fixture', 'image' => '/images/placeholder-food.svg',
+                    'base_price' => $price, 'category_id' => $espressoCategory->id, 'is_active' => true,
+                    'sell_by_weight' => false, 'min_order_quantity' => $minimum,
+                ]));
+                $section->products()->syncWithoutDetaching([$id => ['sort_order' => $id]]);
+                if ($id === 901 && class_exists(\App\Plugins\ProductOffers\src\Models\ProductOfferRule::class)) {
+                    $product->offerRules()->delete();
+                    $product->offerRules()->createMany([
+                        ['discount_type' => 'percent', 'discount_value' => 10, 'min_quantity' => 1, 'ends_at' => '2099-01-01 00:00:00', 'is_active' => true],
+                        ['discount_type' => 'percent', 'discount_value' => 25, 'min_quantity' => 2, 'is_active' => true],
+                        ['label' => 'E2E expired offer', 'discount_type' => 'percent', 'discount_value' => 90, 'min_quantity' => 1, 'ends_at' => '2020-01-01 00:00:00', 'is_active' => true],
+                    ]);
+                }
+            }
             for ($index = 1; $index <= 55; $index++) {
                 Product::updateOrCreate(['name' => sprintf('E2E Menu Coffee %02d', $index)], [
                     'description' => 'E2E pagination fixture', 'image' => '/images/placeholder-food.svg',

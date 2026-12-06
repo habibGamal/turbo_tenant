@@ -72,6 +72,7 @@ Activate `product-offers` for the store in the plugin marketplace. No settings. 
 ## Testing
 
 - Automated: [ProductOffersTest](../../../tests/Feature/ProductOffers/ProductOffersTest.php), [MinimumOrderQuantityTest](../../../tests/Feature/ProductOffers/MinimumOrderQuantityTest.php).
+- Browser: [tests/e2e/plugins/product-offers](../../../tests/e2e/plugins/product-offers) against the `e2e` tenant (fixtures: products 901 and 902 in `E2eSeeder`). In sandboxes without Playwright's browser download set `E2E_CHROMIUM_PATH`.
 - Manual: create a 20% rule ending in a few minutes, add the product, watch the cart line lose the offer after the end time; set a minimum of 3 and try to add 2.
 
 ## Troubleshooting

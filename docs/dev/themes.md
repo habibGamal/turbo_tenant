@@ -96,6 +96,8 @@ Every theme implements these `data-testid` attributes so the E2E suite runs acro
 | --- | --- |
 | `cart-drawer`, `cart-page` | Cart drawer and `/cart` page |
 | `cart-item`, `cart-item-title`, `cart-item-price`, `cart-item-variant`, `cart-item-weight-select`, `cart-item-extras`, `cart-item-qty` | Cart line details |
+| `cart-item-offer`, `cart-item-list-total` | Offer text and struck-through pre-offer total on a cart line (product-offers) |
+| `product-offers`, `product-offer`, `product-min-quantity-note` | Offers valid now and the minimum-order note on the product page |
 | `cart-qty-increment`, `cart-qty-decrement`, `cart-item-remove`, `cart-item-edit` | Cart line actions |
 | `cart-item-components`, `cart-item-component`, `cart-item-notes` | Combo components and notes |
 | `clear-cart-button`, `cart-subtotal`, `cart-checkout-button`, `empty-cart-message`, `start-shopping-button` | Cart summary and empty state |
