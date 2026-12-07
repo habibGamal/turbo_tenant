@@ -93,7 +93,7 @@ erDiagram
   }
 ```
 
-Tables: `categories`, `products`, `product_variants` (`price`, `is_available`), `extra_options` (selection rules), `extra_option_items` (`price`), `weight_options`, `weight_option_values` (`value`), `sections`, `section_products` ([catalog](features/catalog.md)); `packages`, `package_groups`, `package_items`, `package_availabilities`, `package_branch` ([combo packages](features/combo-packages.md); the legacy `package_product` pivot is dropped by a 2025-11 migration); `reviews` ([reviews](features/product-reviews.md)); `product_pos_mappings` (unique per `product_id, variant_id, branch_id`), `pos_line_mappings` ([POS](features/pos-integration.md)).
+Tables: `categories`, `products`, `product_variants` (`price`, `is_available`), `extra_options` (selection rules), `extra_option_items` (`price`), `weight_options`, `weight_option_values` (`value`), `sections` (`type`: manual or automatic), `section_products` ([catalog](features/catalog.md)); `packages`, `package_groups`, `package_items`, `package_availabilities`, `package_branch` ([combo packages](features/combo-packages.md); the legacy `package_product` pivot is dropped by a 2025-11 migration); `reviews` ([reviews](features/product-reviews.md)); `product_pos_mappings` (unique per `product_id, variant_id, branch_id`), `pos_line_mappings` ([POS](features/pos-integration.md)).
 
 ### Locations
 

@@ -17,7 +17,7 @@ All screens are under **الكتالوج والمنتجات** (Catalog & product
 3. **خيارات الوزن** (Weight options): create weight sets (e.g. 250 g, 500 g, 1 kg) for products sold by weight.
 4. **المنتجات** (Products): create a product with name/name_ar, description, image, category, base price and optional discounted price, active flag, optional extra option group and weight option. Add sizes in the variants tab, each with its own price and availability.
    - Bulk actions on the table: **تفعيل المحدد / إلغاء تفعيل المحدد** (activate/deactivate), **تفعيل البيع بالوزن / إلغاء البيع بالوزن** (sell by weight on/off), **تغيير الفئة** (change category), **تطبيق خيار إضافي** (apply extra option), **تطبيق خيار الوزن** (apply weight option), **إضافة متغيرات سريعة** (quick-add variants).
-5. **أقسام الواجهة** (Storefront sections): create home-page shelves and pick their products and order.
+5. **أقسام الواجهة** (Storefront sections): create home-page shelves and pick their products and order, or choose an automatic type (الأكثر مبيعًا, خصومات, وصل حديثًا) that fills itself and disappears while empty.
 
 With POS integration active, two more pages appear here: **استيراد منتجات POS** (import POS products) and **مزامنة الأسعار** (sync prices); see [POS integration](pos-integration.md).
 
@@ -56,9 +56,10 @@ sequenceDiagram
 1. **Entry:** [`CatalogProductsApiController`](../../../app/Plugins/CatalogProducts/src/Http/Controllers/Api/CatalogProductsApiController.php): `index` ([`ProductIndexRequest`](../../../app/Plugins/CatalogProducts/src/Http/Requests/ProductIndexRequest.php)), `show`, `sections`, `categories`, `suggestions` (q ≥ 2 chars, default 5 results), `byIds`.
 2. **Queries:** [`Product`](../../../app/Plugins/CatalogProducts/src/Models/Product.php) scopes `search` and `filter`; sorting by `price` uses `COALESCE(price_after_discount, base_price)`.
 3. **Detail enrichment:** [`ProductResource`](../../../app/Plugins/CatalogProducts/src/Http/Resources/ProductResource.php) merges contributions tagged `catalog.product.details` (ratings from [Product reviews](product-reviews.md)).
-4. **Bootstrap:** [`StorefrontBootstrapContributor`](../../../app/Plugins/CatalogProducts/src/Bootstrap/StorefrontBootstrapContributor.php) prefetches storefront data from [`StorefrontData`](../../../app/Plugins/CatalogProducts/src/Services/StorefrontData.php) into the bootstrap response.
-5. **Admin:** Filament resources in [src/Filament/Resources](../../../app/Plugins/CatalogProducts/src/Filament/Resources). Product and category images use `->optimizeForWeb()` ([Media optimizer](media-optimizer.md)). Other plugins add form fields through `catalog.product.form` and `catalog.extra-option.form` (POS ids), and can block deletion through `catalog-products.product-deletion-guards` (a product used in a package cannot be deleted).
-6. **Import/price contracts:** [`ProductImporter`](../../../app/Plugins/CatalogProducts/src/Contracts/ProductImporter.php) and [`ProductPriceUpdater`](../../../app/Plugins/CatalogProducts/src/Contracts/ProductPriceUpdater.php) are implemented by [`ProductImporterService`](../../../app/Plugins/CatalogProducts/src/Services/ProductImporterService.php) / [`ProductPriceUpdaterService`](../../../app/Plugins/CatalogProducts/src/Services/ProductPriceUpdaterService.php) and used by the POS plugin.
+4. **Sections:** a section's `type` ([`SectionType`](../../../app/Plugins/CatalogProducts/src/Enums/SectionType.php)) is `manual` (products from `section_products`) or automatic: `best_sellers`, `discounted`, `newest`. [`StorefrontData::sections()`](../../../app/Plugins/CatalogProducts/src/Services/StorefrontData.php) fills automatic sections from active [`SectionProductSource`](../../../app/Plugins/CatalogProducts/src/Contracts/SectionProductSource.php) contributions tagged `catalog.section-sources`: catalog-products gives newest and `price_after_discount` products, order-management gives best sellers (units sold in the last 90 days, else all time; cancelled/returned orders and unpaid card/wallet orders excluded; cached 10 minutes per store), product-offers gives products with an offer valid now. Picks of one type are merged (best score per product, ranked by score, 12 max). Sections with no active products are left out of the response, so the storefront hides them. Automatic products carry `badge` (the offer label in «خصومات»).
+5. **Bootstrap:** [`StorefrontBootstrapContributor`](../../../app/Plugins/CatalogProducts/src/Bootstrap/StorefrontBootstrapContributor.php) prefetches storefront data from [`StorefrontData`](../../../app/Plugins/CatalogProducts/src/Services/StorefrontData.php) into the bootstrap response.
+6. **Admin:** Filament resources in [src/Filament/Resources](../../../app/Plugins/CatalogProducts/src/Filament/Resources). Product and category images use `->optimizeForWeb()` ([Media optimizer](media-optimizer.md)). Other plugins add form fields through `catalog.product.form` and `catalog.extra-option.form` (POS ids), and can block deletion through `catalog-products.product-deletion-guards` (a product used in a package cannot be deleted).
+7. **Import/price contracts:** [`ProductImporter`](../../../app/Plugins/CatalogProducts/src/Contracts/ProductImporter.php) and [`ProductPriceUpdater`](../../../app/Plugins/CatalogProducts/src/Contracts/ProductPriceUpdater.php) are implemented by [`ProductImporterService`](../../../app/Plugins/CatalogProducts/src/Services/ProductImporterService.php) / [`ProductPriceUpdaterService`](../../../app/Plugins/CatalogProducts/src/Services/ProductPriceUpdaterService.php) and used by the POS plugin.
 
 ### Data
 
@@ -80,7 +81,7 @@ Activate first among commerce plugins; most others depend on it.
 
 ## Testing
 
-- Automated: [CatalogProductsApiTest](../../../tests/Feature/CatalogProductsApiTest.php), [ProductShowTest](../../../tests/Feature/ProductShowTest.php), [CatalogContractTest](../../../tests/Feature/Contracts/CatalogContractTest.php), [CatalogProductsUxTest](../../../tests/Feature/Filament/Resources/CatalogProductsUxTest.php), [WeightOptionResourceTest](../../../tests/Feature/Filament/Resources/WeightOptionResourceTest.php), [ProductSelectionRulesTest](../../../tests/Unit/Services/Catalog/ProductSelectionRulesTest.php), [StorefrontHydrationTest](../../../tests/Feature/StorefrontHydrationTest.php).
+- Automated: [CatalogProductsApiTest](../../../tests/Feature/CatalogProductsApiTest.php), [ProductShowTest](../../../tests/Feature/ProductShowTest.php), [CatalogContractTest](../../../tests/Feature/Contracts/CatalogContractTest.php), [CatalogProductsUxTest](../../../tests/Feature/Filament/Resources/CatalogProductsUxTest.php), [WeightOptionResourceTest](../../../tests/Feature/Filament/Resources/WeightOptionResourceTest.php), [ProductSelectionRulesTest](../../../tests/Unit/Services/Catalog/ProductSelectionRulesTest.php), [StorefrontHydrationTest](../../../tests/Feature/StorefrontHydrationTest.php), [AutomaticSectionsTest](../../../tests/Feature/CatalogProducts/AutomaticSectionsTest.php).
 - Browser: [tests/e2e/plugins/catalog-products](../../../tests/e2e/plugins/catalog-products) (12 specs).
 - Manual smoke test: create a category, a product with two variants and an extra group (min 1), check the product page enforces the add-on and shows variant prices.
 
@@ -92,10 +93,12 @@ Activate first among commerce plugins; most others depend on it.
 | Size not offered | Variant `is_available` off | Variants tab | Enable |
 | Product cannot be deleted | Used by a combo package (deletion guard) | Packages using it | Remove it from packages or deactivate instead |
 | Image shows full size / slow | Variants not generated | Queue worker, [Media optimizer](media-optimizer.md) | Run worker / `media:migrate-variants` |
+| «الأكثر مبيعًا» or «خصومات» section not shown | No qualifying sales yet, or no discount/valid offer; best sellers are cached 10 minutes | Orders list, product prices, offer dates | Expected; wait for the cache or add a discount |
 | Search returns nothing for one letter | Suggestions need ≥ 2 characters | — | Expected |
 
 ## History
 
+- 2026-12: automatic section types (best sellers, discounts incl. product offers, newest); empty sections are hidden.
 - 2026-10: catalog moved into the `catalog-products` plugin with contribution points.
 - 2026-02: Arabic names for categories, sections, products, variants, extras; quick-add variants bulk action.
 - 2025-11: initial catalog with variants, extras and weight options.

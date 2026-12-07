@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Plugins\CatalogProducts\src\Filament\Resources\Sections\Tables;
 
+use App\Plugins\CatalogProducts\src\Enums\SectionType;
 use App\Plugins\CatalogProducts\src\Filament\Resources\Sections\SectionResource;
+use App\Plugins\CatalogProducts\src\Models\Section;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteBulkAction;
@@ -51,9 +53,16 @@ final class SectionsTable
                     })
                     ->sortable(),
 
+                TextColumn::make('type')
+                    ->label('طريقة الاختيار')
+                    ->badge()
+                    ->formatStateUsing(fn (?SectionType $state): string => ($state ?? SectionType::Manual)->label())
+                    ->color(fn (?SectionType $state): string => ($state ?? SectionType::Manual)->isAutomatic() ? 'success' : 'gray'),
+
                 TextColumn::make('products_count')
                     ->counts('products')
                     ->label('عدد المنتجات')
+                    ->formatStateUsing(fn ($state, Section $record): string => $record->type->isAutomatic() ? 'تلقائي' : (string) $state)
                     ->badge()
                     ->color('info'),
 
@@ -80,6 +89,10 @@ final class SectionsTable
                         'menu' => 'القائمة',
                         'featured' => 'مميز',
                     ]),
+
+                SelectFilter::make('type')
+                    ->label('طريقة الاختيار')
+                    ->options(SectionType::options()),
 
                 TernaryFilter::make('is_active')
                     ->label('الحالة'),

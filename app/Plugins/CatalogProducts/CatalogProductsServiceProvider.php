@@ -32,6 +32,13 @@ final class CatalogProductsServiceProvider extends ServiceProvider
             src\Filament\Checklist\CategorySetupChecklistItem::class,
             src\Filament\Checklist\ProductSetupChecklistItem::class,
         ], 'admin.setup-checklist');
+
+        $this->app->singleton(src\Sections\NewestProductsSource::class);
+        $this->app->singleton(src\Sections\DiscountedPriceProductsSource::class);
+        $this->app->tag([
+            src\Sections\NewestProductsSource::class,
+            src\Sections\DiscountedPriceProductsSource::class,
+        ], 'catalog.section-sources');
     }
 
     public function boot(): void

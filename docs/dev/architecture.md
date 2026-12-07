@@ -163,6 +163,7 @@ The API client ([client.ts](../../resources/js/core/api/client.ts)) uses same-or
 | `catalog.line-references`, `catalog-products.product-deletion-guards` | Reference/protect products from other plugins | combo-packages |
 | `catalog.product.form`, `catalog.extra-option.form`, `admin.form.combo-packages.package`, `admin.form.locations-delivery.branch` | Add fields to admin forms | pos-integration |
 | `catalog.product.details` | Add data to product detail responses | product-reviews, combo-packages, product-offers |
+| `catalog.section-sources` | Feed products into automatic storefront sections (best sellers, discounts, newest) | catalog-products, order-management, product-offers |
 | `admin.setup-checklist`, `admin.users.table.columns` | Dashboard checklist items, user table columns | store-settings, catalog-products, order-management |
 
 Order validation and pricing are pipelines that plugins extend in `bootForTenant()` via [`OrderPipelineRegistrar`](../../app/Plugins/OrderManagement/src/Contracts/OrderPipelineRegistrar.php) (see [Checkout and orders](features/checkout-and-orders.md#how-it-works)). Cross-plugin reactions use domain events (`OrderCreated`, `OrderFinalized`, `OrderPaymentCompleted`, `OrderPaymentFailed`, `OrderStatusUpdated`) with listeners declared in each `plugin.json`.

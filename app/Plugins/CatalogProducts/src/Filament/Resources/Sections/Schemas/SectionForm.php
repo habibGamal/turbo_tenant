@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Plugins\CatalogProducts\src\Filament\Resources\Sections\Schemas;
 
+use App\Plugins\CatalogProducts\src\Enums\SectionType;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -35,6 +36,14 @@ final class SectionForm
                                 'featured' => 'مميز',
                             ])
                             ->required(),
+                        Select::make('type')
+                            ->label('طريقة اختيار المنتجات')
+                            ->options(SectionType::options())
+                            ->default(SectionType::Manual->value)
+                            ->required()
+                            ->native(false)
+                            ->live()
+                            ->helperText(fn (Get $get): string => self::typeOf($get)->description()),
                         TextInput::make('sort_order')
                             ->label('ترتيب العرض')
                             ->numeric()
@@ -49,6 +58,7 @@ final class SectionForm
                     ->columnSpanFull(),
 
                 Section::make('المنتجات')
+                    ->visible(fn (Get $get): bool => ! self::typeOf($get)->isAutomatic())
                     ->schema([
                         Select::make('category_id')
                             ->label('إضافة منتجات من فئة')
@@ -77,5 +87,16 @@ final class SectionForm
                     ])
                     ->columnSpanFull(),
             ]);
+    }
+
+    private static function typeOf(Get $get): SectionType
+    {
+        $state = $get('type');
+
+        if ($state instanceof SectionType) {
+            return $state;
+        }
+
+        return SectionType::tryFrom((string) $state) ?? SectionType::Manual;
     }
 }
