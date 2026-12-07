@@ -12,13 +12,8 @@ use App\Plugins\OrderManagement\src\Models\OrderItem;
 use App\Plugins\ProductOffers\src\Enums\OfferDiscountType;
 use App\Plugins\ProductOffers\src\Models\ProductOfferRule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
-
-beforeEach(function () {
-    Cache::flush();
-});
 
 function sectionOf(SectionType $type, string $title = 'S'): Section
 {
@@ -167,4 +162,13 @@ it('lets an admin create an automatic section without choosing products', functi
         ->assertHasNoFormErrors();
 
     expect(Section::query()->where('title', 'Best sellers')->value('type'))->toBe(SectionType::BestSellers);
+});
+
+it('serves a best sellers section on a cache store without tags', function () {
+    config(['cache.default' => 'file']);
+    $product = Product::factory()->create(['is_active' => true]);
+    sellUnits($product, 2);
+    sectionOf(SectionType::BestSellers);
+
+    expect(array_column(sectionsData()[0]['products'], 'id'))->toBe([$product->id]);
 });
