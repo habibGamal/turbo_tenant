@@ -83,6 +83,8 @@ export interface ProductSummary {
     description?: string;
   } | null;
   rating?: number | null;
+  /** Card badge set by automatic sections, e.g. an offer label in «خصومات». */
+  badge?: string | null;
 }
 
 export interface ProductComboPackageUpsell {
@@ -135,6 +137,8 @@ export interface Section {
   title: string;
   title_ar?: string;
   location?: string;
+  /** How the section picks products: by hand, or automatically from store data. */
+  type?: 'manual' | 'best_sellers' | 'discounted' | 'newest';
   sort_order?: number;
   products: ProductSummary[];
 }

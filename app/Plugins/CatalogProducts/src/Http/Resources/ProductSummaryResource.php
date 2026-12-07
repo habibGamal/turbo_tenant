@@ -43,6 +43,7 @@ final class ProductSummaryResource extends JsonResource
             'has_options' => $hasVariants || $hasExtras || (bool) $this->sell_by_weight,
             'category' => $this->category ? new CategoryResource($this->category) : null,
             'rating' => null,
+            'badge' => $this->resource->getAttributes()['section_badge'] ?? null,
         ];
     }
 }

@@ -22,6 +22,7 @@ final class SectionResource extends JsonResource
             'title' => $this->title,
             'title_ar' => $this->title_ar,
             'location' => $this->location,
+            'type' => $this->type->value,
             'sort_order' => $this->sort_order,
             'products' => ProductSummaryResource::collection($this->whenLoaded('products')),
         ];

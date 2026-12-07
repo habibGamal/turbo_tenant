@@ -28,6 +28,17 @@ function pushUnavailableToEnd(products: ProductSummary[]): ProductSummary[] {
   return [...available, ...unavailable];
 }
 
+function sectionIconFor(section: Section): string {
+  switch (section.type) {
+    case 'best_sellers':
+      return 'trending';
+    case 'discounted':
+      return 'flame';
+    default:
+      return 'star';
+  }
+}
+
 export interface ThemedProductsSectionProps {
   sections?: Section[];
 }
@@ -40,7 +51,8 @@ export default function ThemedProductsSection({ sections: propSections }: Themed
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [addingToCart, setAddingToCart] = useState<Record<number, boolean>>({});
 
-  const sectionsToUse: Section[] = propSections || sections || [];
+  // The server already drops empty sections; filter again so an empty one never renders.
+  const sectionsToUse: Section[] = (propSections || sections || []).filter((s) => s.products.length > 0);
   const categories: Category[] = categoriesData || [];
 
   const displayedSections = selectedCategory
@@ -116,7 +128,7 @@ export default function ThemedProductsSection({ sections: propSections }: Themed
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <div className="p-2 rounded-lg bg-primary/10">
-                    <div className="text-primary">{getSectionIcon('star')}</div>
+                    <div className="text-primary">{getSectionIcon(sectionIconFor(section))}</div>
                   </div>
                   <h2 data-testid="section-title" className="text-3xl md:text-4xl font-bold tracking-tight">
                     {i18n.language === 'ar' && section.title_ar

@@ -63,9 +63,9 @@ export default function HomePage({
                 name="home.sections.after"
                 pluginId="catalog-products"
                 fallback={
-                    sections && sections.length > 0 ? (
+                    sections && sections.some((s) => s.products.length > 0) ? (
                         <ProductsSection
-                            sections={sections.map((s) => ({
+                            sections={sections.filter((s) => s.products.length > 0).map((s) => ({
                                 id: s.id.toString(),
                                 title: s.title,
                                 titleAr: s.title_ar,

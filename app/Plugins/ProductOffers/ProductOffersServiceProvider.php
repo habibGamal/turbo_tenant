@@ -19,6 +19,9 @@ final class ProductOffersServiceProvider extends ServiceProvider
         $this->app->singleton(src\Catalog\ProductOffersContributor::class);
         $this->app->tag([src\Catalog\ProductOffersContributor::class], 'catalog.product.details');
 
+        $this->app->singleton(src\Catalog\OfferedProductsSource::class);
+        $this->app->tag([src\Catalog\OfferedProductsSource::class], 'catalog.section-sources');
+
         $this->app->singleton(src\Filament\Extenders\ProductOffersFormExtender::class);
         $this->app->tag([src\Filament\Extenders\ProductOffersFormExtender::class], 'catalog.product.form');
     }

@@ -57,6 +57,9 @@ final class OrderManagementServiceProvider extends ServiceProvider
         $this->app->singleton(src\Filament\Checklist\FirstOrderSetupChecklistItem::class);
         $this->app->tag([src\Filament\Checklist\FirstOrderSetupChecklistItem::class], 'admin.setup-checklist');
 
+        $this->app->singleton(src\Catalog\BestSellingProductsSource::class);
+        $this->app->tag([src\Catalog\BestSellingProductsSource::class], 'catalog.section-sources');
+
         $this->app->singleton(src\Filament\Tables\OrdersCountUsersTableColumnContributor::class);
         $this->app->tag([src\Filament\Tables\OrdersCountUsersTableColumnContributor::class], 'admin.users.table.columns');
 
