@@ -96,7 +96,8 @@ export default function Footer({ sections, showNewsletter = true }: FooterProps)
                                 <ImageWithFallback
                                     src={settings.site_logo}
                                     alt={i18n.language === 'ar' && settings?.site_name_ar ? settings.site_name_ar : (settings?.site_name || t("home"))}
-                                    className="h-10 w-auto object-contain"
+                                    className="shrink-0 bg-transparent"
+                                    imgClassName="h-10 w-auto max-w-[10rem] object-contain"
                                     forceWidth={480}
                                     loading="lazy"
                                 />
