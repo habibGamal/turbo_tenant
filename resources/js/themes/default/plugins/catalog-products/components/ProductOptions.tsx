@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Product } from "@/types";
 import { NormalizedProduct } from "@/plugins/catalog-products/types";
 import { getEffectivePrice } from "@/lib/pricing";
+import { bestOffer, minOrderQuantity } from "@/lib/offers";
 import { useFormatMoney } from "@/lib/money";
 import { formatWeightLabel } from "@/lib/weight";
 
@@ -85,10 +86,12 @@ export default function ProductOptions({
             });
         }
 
+        const offerDiscount = bestOffer(product.offers, product.sell_by_weight ? 1 : quantity, basePrice, quantity)?.discount ?? 0;
+
         if (product.sell_by_weight) {
-            return (basePrice * quantity) + extrasTotal;
+            return (basePrice * quantity) + extrasTotal - offerDiscount;
         } else {
-            return (basePrice + extrasTotal) * quantity;
+            return (basePrice + extrasTotal) * quantity - offerDiscount;
         }
     };
 
@@ -324,7 +327,7 @@ export default function ProductOptions({
                                     aria-label={t("decreaseQuantity", "Decrease quantity")}
                                     className="h-10 w-10 md:h-10 md:w-10 rounded-lg hover:bg-background shadow-none"
                                     onClick={() => handleQuantityChange(-1)}
-                                    disabled={quantity <= 1}
+                                    disabled={quantity <= minOrderQuantity(product)}
                                 >
                                     <Minus className="h-4 w-4" />
                                 </Button>
@@ -345,6 +348,11 @@ export default function ProductOptions({
                                     <Plus className="h-4 w-4" />
                                 </Button>
                             </div>
+                            {minOrderQuantity(product) > 1 && (
+                                <p data-testid="product-min-quantity-note" className="mt-1.5 text-xs text-muted-foreground">
+                                    {t("minOrderQuantityNote", { quantity: minOrderQuantity(product) })}
+                                </p>
+                            )}
                         </div>
                     )}
 

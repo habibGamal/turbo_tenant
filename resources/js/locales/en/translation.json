@@ -523,5 +523,7 @@
   "freeShippingUnlocked": "You unlocked free shipping!",
   "freeShippingOver": "Free shipping on orders over {{amount}}",
   "nationwideShippingAvailable": "Nationwide shipping available",
-  "chatOnWhatsApp": "Chat with us on WhatsApp"
+  "chatOnWhatsApp": "Chat with us on WhatsApp",
+  "minOrderQuantityNote": "Minimum order for this product: {{quantity}}",
+  "offerEndsAt": "Offer ends {{date}}"
 }

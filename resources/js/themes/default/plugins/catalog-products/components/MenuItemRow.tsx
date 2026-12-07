@@ -8,6 +8,7 @@ import { Plus, LoaderIcon, Flame } from 'lucide-react';
 import { toast } from 'sonner';
 import { ProductSummary } from '@/plugins/catalog-products';
 import { useAddToCart } from '@/plugins/cart-engine/api';
+import { minOrderQuantity } from '@/lib/offers';
 import { hasActiveDiscount, getEffectivePrice, getDiscountPercent } from '@/lib/pricing';
 import { useFormatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -88,7 +89,7 @@ export default function MenuItemRow({
         } else {
             // Success toast comes from useAddToCart itself
             addToCart(
-                { product_id: product.id, quantity: '1' },
+                { product_id: product.id, quantity: String(minOrderQuantity(product)) },
                 {
                     onError: () => {
                         toast.error(t('failedToAddToCart', 'Failed to add to cart'));

@@ -179,6 +179,8 @@ final class OrderRepository implements OrderRepositoryInterface
                 'quantity' => $line->quantity,
                 'unit_price' => $line->unitPrice,
                 'total' => $line->subtotal,
+                'offer_discount' => $line->offerDiscount,
+                'offer_label' => $line->offerLabel,
             ]);
 
             $this->createOrderItemExtras($orderItem, $line->extras);

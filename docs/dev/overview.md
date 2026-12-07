@@ -30,7 +30,7 @@ Each capability is a plugin that a store can activate. See the [feature catalog]
 - **Backend:** PHP 8.3+, Laravel 12, `stancl/tenancy` (database-per-tenant), Filament 4 (`/admin` and `/central`), Laravel Sanctum 4 (SPA session cookies), Laravel Socialite 5 (Google OAuth), Spatie Image 3 (WebP variants), Expo push notifications, MySQL (production/local) and SQLite (tests).
 - **Frontend:** React 18, TypeScript 5, Vite 6, React Router 6, TanStack React Query 5, Tailwind CSS 4, Radix UI / Shadcn UI, Lucide icons, `i18next` / `react-i18next`.
 - **Tooling:** Pest 4 (including browser tests), Playwright (live E2E), Larastan / PHPStan level 5, Laravel Pint, Rector.
-- **Modular plugins (18 under `app/Plugins/`):** `store-settings` (core), `media-optimizer` (core), `catalog-products`, `cart-engine`, `order-management`, `locations-delivery`, `guest-checkout`, `payment-processing`, `coupons-promotions`, `combo-packages`, `pos-integration`, `push-notifications`, `meta-marketing`, `product-reviews`, `customer-favorites`, `hero-banners`, `cms-pages`, `sample-greeting`.
+- **Modular plugins (19 under `app/Plugins/`):** `store-settings` (core), `media-optimizer` (core), `catalog-products`, `cart-engine`, `order-management`, `locations-delivery`, `guest-checkout`, `payment-processing`, `coupons-promotions`, `combo-packages`, `product-offers`, `pos-integration`, `push-notifications`, `meta-marketing`, `product-reviews`, `customer-favorites`, `hero-banners`, `cms-pages`, `sample-greeting`.
 
 ## Key business rules
 

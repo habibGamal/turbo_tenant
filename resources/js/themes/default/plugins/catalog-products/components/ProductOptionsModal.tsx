@@ -10,6 +10,7 @@ import ProductOptions from './ProductOptions';
 import { ImageWithFallback } from '@/components/ui/image';
 import { useTranslation } from 'react-i18next';
 import { getEffectivePrice } from '@/lib/pricing';
+import { minOrderQuantity } from '@/lib/offers';
 import { useFormatMoney, useCurrency } from '@/lib/money';
 
 interface ProductOptionsModalProps {
@@ -143,7 +144,7 @@ export default function ProductOptionsModal({
                                     size="icon"
                                     className="h-9 w-9 sm:h-10 sm:w-10 md:h-10 md:w-10 rounded-lg hover:bg-background shadow-none"
                                     onClick={() => handleQuantityChange(-1)}
-                                    disabled={quantity <= 1}
+                                    disabled={quantity <= minOrderQuantity(product)}
                                 >
                                     <Minus className="h-4 w-4" />
                                 </Button>

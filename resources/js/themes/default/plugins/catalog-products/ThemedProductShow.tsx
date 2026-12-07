@@ -23,6 +23,7 @@ import ProductComboUpsell from "./components/ProductComboUpsell";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useCatalogProduct } from "@/plugins/catalog-products/api/useCatalogProduct";
 import { getEffectivePrice } from "@/lib/pricing";
+import { minOrderQuantity } from "@/lib/offers";
 import { useFormatMoney, useCurrency } from "@/lib/money";
 
 function pushUnavailableToEnd(products: Product[]): Product[] {
@@ -388,7 +389,7 @@ export function ThemedProductShow({ productId: propProductId }: ThemedProductSho
                   aria-label={t("decreaseQuantity", "Decrease quantity")}
                   className="h-9 w-9 rounded-lg shadow-none"
                   onClick={() => handleQuantityChange(-1)}
-                  disabled={quantity <= 1}
+                  disabled={quantity <= minOrderQuantity(product)}
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </Button>

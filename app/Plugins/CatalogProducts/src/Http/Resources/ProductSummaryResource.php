@@ -37,6 +37,7 @@ final class ProductSummaryResource extends JsonResource
             'price' => $this->price,
             'is_active' => $this->is_active,
             'sell_by_weight' => $this->sell_by_weight,
+            'min_order_quantity' => $this->resource->minimumOrderQuantity(),
             'has_variants' => $hasVariants,
             'has_extras' => $hasExtras,
             'has_options' => $hasVariants || $hasExtras || (bool) $this->sell_by_weight,

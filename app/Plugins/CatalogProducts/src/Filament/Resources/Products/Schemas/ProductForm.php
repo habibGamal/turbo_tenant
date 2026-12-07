@@ -80,6 +80,16 @@ final class ProductForm
                             ->maxValue(99999.99)
                             ->helperText('اتركه فارغاً إذا لم يكن هناك خصم نشط'),
                     ]),
+                    TextInput::make('min_order_quantity')
+                        ->label('الحد الأدنى لكمية الطلب')
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(99)
+                        ->default(1)
+                        ->required()
+                        ->visible(fn (callable $get) => ! (bool) $get('sell_by_weight'))
+                        ->helperText('أقل كمية يمكن للعميل طلبها من هذا المنتج (1 يعني بلا حد أدنى). لا علاقة لها بالعروض.'),
                     Toggle::make('sell_by_weight')
                         ->label('بيع المنتج بالوزن')
                         ->default(false)

@@ -17,6 +17,7 @@ import { useFavoritesStorage } from '@/plugins/customer-favorites';
 import { hasActiveDiscount, getEffectivePrice, getDiscountPercent } from '@/lib/pricing';
 import { useFormatMoney } from '@/lib/money';
 import { useAddToCart } from '@/plugins/cart-engine/api';
+import { minOrderQuantity } from '@/lib/offers';
 
 interface ProductCardProps {
     product: Product | NormalizedProduct;
@@ -102,7 +103,7 @@ export default function ProductCard({
             onAddToCart(e, product.id);
         } else {
             addToCartDirect(
-                { product_id: product.id, quantity: '1' },
+                { product_id: product.id, quantity: String(minOrderQuantity(product)) },
                 {
                     onError: () => {
                         toast.error(t('failedToAddToCart', 'Failed to add to cart'));

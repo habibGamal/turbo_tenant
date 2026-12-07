@@ -2,6 +2,8 @@
  * TypeScript Interfaces for CatalogProducts Plugin
  */
 
+import type { ProductOffer } from '@/lib/offers';
+
 export interface Category {
   id: number;
   name: string;
@@ -66,6 +68,10 @@ export interface ProductSummary {
   price: number;
   is_active: boolean;
   sell_by_weight: boolean;
+  /** Smallest quantity a customer may order (1 = no minimum). */
+  min_order_quantity?: number;
+  /** Offers valid right now (product-offers plugin); only on product detail. */
+  offers?: ProductOffer[];
   has_variants?: boolean;
   has_extras?: boolean;
   has_options?: boolean;

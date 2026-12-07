@@ -6,6 +6,7 @@ import { Star, TrendingUp, Flame, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useAddToCart } from "@/plugins/cart-engine/api";
+import { minOrderQuantity } from "@/lib/offers";
 
 import { Product } from "@/types";
 
@@ -53,7 +54,7 @@ export default function ProductsSection({ sections }: ProductsSectionProps) {
         addToCartMutation(
             {
                 product_id: productId,
-                quantity: "1",
+                quantity: String(minOrderQuantity((sections ?? []).flatMap((s) => s.products).find((p) => p.id === productId))),
             },
             {
                 onSettled: () => {

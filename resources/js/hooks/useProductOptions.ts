@@ -5,6 +5,7 @@ import { Product } from '@/types';
 import { NormalizedProduct } from '@/plugins/catalog-products/types';
 import { useAddToCart } from '@/plugins/cart-engine/api';
 import { getEffectivePrice } from '@/lib/pricing';
+import { bestOffer, minOrderQuantity } from '@/lib/offers';
 
 interface UseProductOptionsProps {
     product?: NormalizedProduct | Product | null;
@@ -16,7 +17,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
     // For weight-based products, use first weight option value or default, otherwise use 1
     const defaultQuantity = product?.sell_by_weight && product.weight_option?.values?.[0]
         ? parseFloat(String(product.weight_option.values[0].value))
-        : 1;
+        : minOrderQuantity(product);
 
     const [quantity, setQuantity] = useState(defaultQuantity);
     const [selectedWeightValue, setSelectedWeightValue] = useState<number | null>(
@@ -40,7 +41,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
     useEffect(() => {
         if (!product) return;
         const firstWeight = product.weight_option?.values?.[0];
-        setQuantity(product.sell_by_weight && firstWeight ? Number(firstWeight.value) : 1);
+        setQuantity(product.sell_by_weight && firstWeight ? Number(firstWeight.value) : minOrderQuantity(product));
         setSelectedWeightValue(firstWeight?.id ?? null);
         setSelectedVariant(product.variants?.[0]?.id ?? null);
         setSelectedExtras(new Map(
@@ -84,12 +85,21 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
             });
         }
 
+        // Offers take money off the product price only, never the extras.
+        const offer = bestOffer(
+            product?.offers,
+            product?.sell_by_weight ? 1 : quantity,
+            basePrice,
+            quantity,
+        );
+        const offerDiscount = offer?.discount ?? 0;
+
         // For weight-based products: (price * quantity) + (extrasTotal * 1)
         // For regular products: (price + extrasTotal) * quantity
         if (product?.sell_by_weight) {
-            return (basePrice * quantity) + extrasTotal;
+            return (basePrice * quantity) + extrasTotal - offerDiscount;
         } else {
-            return (basePrice + extrasTotal) * quantity;
+            return (basePrice + extrasTotal) * quantity - offerDiscount;
         }
     };
 
@@ -108,7 +118,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
         } else {
             // For regular products, increment/decrement by 1
             const newQty = quantity + delta;
-            setQuantity(Math.max(1, newQty));
+            setQuantity(Math.max(minOrderQuantity(product), newQty));
         }
     };
 
@@ -182,7 +192,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
             // Reset form to default state
             const defaultQty = product.sell_by_weight && product.weight_option?.values?.[0]
                 ? parseFloat(String(product.weight_option.values[0].value))
-                : 1;
+                : minOrderQuantity(product);
             setQuantity(defaultQty);
             setSelectedWeightValue(product.weight_option?.values?.[0]?.id || null);
             setSelectedExtras(
@@ -204,6 +214,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
 
     return {
         quantity,
+        minQuantity: minOrderQuantity(product),
         setQuantity,
         selectedWeightValue,
         setSelectedWeightValue,

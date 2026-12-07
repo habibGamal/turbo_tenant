@@ -12,6 +12,7 @@ import CategoriesSection from './components/CategoriesSection';
 import { ImageWithFallback } from '@/components/ui/image';
 import { CatalogSectionsSkeleton } from '@/components/ui/page-skeletons';
 import { useAddToCart } from '@/plugins/cart-engine/api';
+import { minOrderQuantity } from '@/lib/offers';
 
 function pushUnavailableToEnd(products: ProductSummary[]): ProductSummary[] {
   const available: ProductSummary[] = [];
@@ -60,7 +61,7 @@ export default function ThemedProductsSection({ sections: propSections }: Themed
     addToCartMutation(
       {
         product_id: productId,
-        quantity: '1',
+        quantity: String(minOrderQuantity(sectionsToUse.flatMap((s) => s.products).find((p) => p.id === productId))),
       },
       {
         onSettled: () => {

@@ -34,7 +34,7 @@ flowchart LR
   customer([Customer]) -->|store domain| spa[React storefront + JSON API]
   admin([Store admin]) -->|/admin| panel[Filament admin]
   operator([Operator]) -->|central domain /central| central[Central panel]
-  spa --> app[Laravel app: tenancy + plugin kernel + 18 plugins]
+  spa --> app[Laravel app: tenancy + plugin kernel + 19 plugins]
   panel --> app
   central --> app
   app --> cdb[(Central DB)]

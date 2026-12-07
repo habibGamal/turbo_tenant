@@ -28,6 +28,8 @@ export default defineConfig({
     navigationTimeout: 30000,
 
     launchOptions: {
+      // Optional: use an already installed Chromium (e.g. cloud sandboxes) instead of Playwright's download.
+      ...(process.env.E2E_CHROMIUM_PATH ? { executablePath: process.env.E2E_CHROMIUM_PATH } : {}),
       args: [
         '--host-resolver-rules=MAP *.localhost 127.0.0.1',
         '--disable-gpu',

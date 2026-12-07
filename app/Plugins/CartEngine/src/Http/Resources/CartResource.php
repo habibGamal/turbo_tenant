@@ -30,7 +30,7 @@ final class CartResource extends JsonResource
 
         $productIdsToLoad = array_values(array_unique(array_filter(
             array_map(
-                fn (CartLine $line) => $line->sellByWeight ? $line->productId : null,
+                fn (CartLine $line) => $line->productId,
                 $lines
             )
         )));

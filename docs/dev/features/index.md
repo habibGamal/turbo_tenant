@@ -16,6 +16,7 @@ Every capability in Turbo Tenant. Plugin features are available to a store only 
 | [Delivery areas, branches and addresses](locations-delivery.md) | Store admin, customers | Admin › التوصيل والمناطق, checkout, profile | `locations-delivery` | live |
 | [Guest checkout and tracking](guest-checkout.md) | Customers without accounts | `/checkout`, `/track-order` | `guest-checkout` | live |
 | [Online payments](payments.md) | Customers, store admin, gateways | Checkout, `/api/webhooks/*` | `payment-processing` | live |
+| [Product offers and minimum quantity](product-offers.md) | Store admin, customers | Product form › العروض, cart, product page | `product-offers`, `catalog-products` | live |
 | [Coupons and promotions](coupons.md) | Store admin, customers | Admin › الكوبونات, checkout | `coupons-promotions` | live |
 | [POS integration](pos-integration.md) | Store admin, branch POS | Branch links, order delivery panel, import/price pages | `pos-integration` | live (add-on) |
 | [Favorites](favorites.md) | Customers | Heart buttons, `/favorites` | `customer-favorites` | live (browser storage only) |
