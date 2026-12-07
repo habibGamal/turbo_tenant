@@ -12,7 +12,6 @@ use App\Plugins\OrderManagement\src\Enums\PaymentMethod;
 use App\Plugins\OrderManagement\src\Enums\PaymentStatus;
 use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,8 +22,6 @@ use Illuminate\Support\Facades\DB;
 final class BestSellingProductsSource implements SectionProductSource
 {
     public const int RECENT_DAYS = 90;
-
-    public const int CACHE_SECONDS = 600;
 
     public function pluginId(): string
     {
@@ -38,16 +35,12 @@ final class BestSellingProductsSource implements SectionProductSource
 
     public function picks(int $limit): array
     {
-        /** @var list<array{0: int, 1: float}> $rows */
-        $rows = Cache::remember(
-            "catalog-sections:best-sellers:{$limit}",
-            self::CACHE_SECONDS,
-            function () use ($limit): array {
-                $recent = $this->ranking($limit, now()->subDays(self::RECENT_DAYS));
-
-                return $recent !== [] ? $recent : $this->ranking($limit, null);
-            },
-        );
+        // No cache here: the tenancy cache bootstrapper needs a tag-capable store and
+        // production uses the database store. The grouped query is indexed and small.
+        $rows = $this->ranking($limit, now()->subDays(self::RECENT_DAYS));
+        if ($rows === []) {
+            $rows = $this->ranking($limit, null);
+        }
 
         return array_map(fn (array $row): SectionPick => new SectionPick($row[0], $row[1]), $rows);
     }

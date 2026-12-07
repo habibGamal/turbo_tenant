@@ -5,6 +5,9 @@ The project has no release tags; history is grouped by month from the git log on
 
 ## [Unreleased]
 
+### Fixed
+- `/api/catalog-products/sections` returned 500 in stores with a «الأكثر مبيعًا» section: the best sellers source cached through the tenant cache, which needs tags that the production `database` cache store lacks. It no longer caches ([docs](docs/dev/features/catalog.md)).
+
 ### Added
 - Automatic storefront sections: a section's «طريقة اختيار المنتجات» can be «الأكثر مبيعًا» (units sold in the last 90 days, else all time), «خصومات» (products with a price after discount or a product offer valid now, biggest first, offer label shown as the card badge) or «وصل حديثًا», instead of picking products by hand. Any section with no active products is hidden on the storefront. New extension tag `catalog.section-sources`; new column `sections.type`, needs `php artisan tenants:plugin:migrate --force` ([docs](docs/dev/features/catalog.md)).
 - Product offers (new plugin `product-offers`) and a per-product minimum order quantity: offer rules per product (percentage or fixed discount, optional start/end date-time, optional minimum quantity tier; the biggest discount wins, no stacking) apply automatically in the cart and checkout and show on the product page; `products.min_order_quantity` is enforced when adding, changing and placing an order. Offer discounts are stored on the order items (`order_items.offer_discount`, `offer_label`) and added to the `discount` sent to the POS. New extension tag `cart-engine.price-adjusters`. Needs `php artisan tenants:plugin:migrate --force` ([docs](docs/dev/features/product-offers.md)).
