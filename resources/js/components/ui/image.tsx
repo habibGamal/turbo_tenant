@@ -8,6 +8,8 @@ interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElemen
     alt: string;
     fallback?: string;
     className?: string;
+    /** Extra classes for the inner <img>; they override its default `w-full h-full object-cover`. */
+    imgClassName?: string;
     forceWidth?: 20 | 480 | 1920;
     mobileBreakpoint?: number;
     showPlaceholder?: boolean;
@@ -39,6 +41,7 @@ export const ImageWithFallback = React.forwardRef<HTMLImageElement, ImageWithFal
         alt,
         fallback,
         className,
+        imgClassName,
         forceWidth,
         mobileBreakpoint = 480,
         showPlaceholder = false,
@@ -141,6 +144,7 @@ export const ImageWithFallback = React.forwardRef<HTMLImageElement, ImageWithFal
                 decoding={decoding}
                 className={cn(
                     'transition-opacity duration-300 relative z-10 w-full h-full object-cover',
+                    imgClassName,
                     isLoading ? 'opacity-0' : 'opacity-100'
                 )}
                 onError={handleError}

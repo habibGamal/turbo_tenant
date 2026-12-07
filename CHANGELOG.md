@@ -6,6 +6,7 @@ The project has no release tags; history is grouped by month from the git log on
 ## [Unreleased]
 
 ### Fixed
+- Store logo in the header and footer showed zoomed in and cropped on iPhone Safari: the size classes sat on the image wrapper while the `<img>` kept `w-full h-full object-cover`, so WebKit stretched the wrapper to the logo's file width and cropped it. `ImageWithFallback` takes a new `imgClassName`; the logo now sizes the `<img>` itself (`h-12`, footer `h-10`, at most 10rem wide, `object-contain`) on a transparent background.
 - `/api/catalog-products/sections` returned 500 in stores with a «الأكثر مبيعًا» section: the best sellers source cached through the tenant cache, which needs tags that the production `database` cache store lacks. It no longer caches ([docs](docs/dev/features/catalog.md)).
 
 ### Added

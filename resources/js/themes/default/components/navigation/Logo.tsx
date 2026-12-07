@@ -21,7 +21,8 @@ export function Logo({ siteLogo, siteName, siteNameAr }: LogoProps) {
                 <ImageWithFallback
                     src={siteLogo}
                     alt={displayName || t("home")}
-                    className="h-12 w-auto object-contain rounded"
+                    className="shrink-0 rounded bg-transparent"
+                    imgClassName="h-12 w-auto max-w-[10rem] object-contain"
                     forceWidth={480}
                     priority={true}
                 />
