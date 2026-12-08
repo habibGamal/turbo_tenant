@@ -15,11 +15,11 @@ use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
 use App\Plugins\OrderManagement\src\Models\OrderItemComponent;
 use App\Plugins\OrderManagement\src\Models\OrderItemExtra;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\OrderPOSService;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\PosLinks;
 
 beforeEach(function () {
     $this->posMasterClient = mock(PosMasterClient::class);
@@ -38,7 +38,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         $user = User::factory()->create();
         $product = Product::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'BURGER-BEEF-SINGLE',
             'branch_id' => $branch->id,
@@ -98,13 +98,13 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
             'pos_mapping_type' => 'pos_item',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'STEAK-MEAT',
             'branch_id' => $branch->id,
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'extra_option_item_id' => $extraOptionItem->id,
             'pos_item_id' => 'EXTRA-SAUCE',
             'branch_id' => $branch->id,
@@ -178,7 +178,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         $user = User::factory()->create();
         $product = Product::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'BURGER-MAIN',
             'branch_id' => $branch->id,
@@ -192,7 +192,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
             'name' => 'مخلل',
             'pos_mapping_type' => 'notes',
         ]);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'extra_option_item_id' => $notesExtra->id,
             'pos_item_id' => 'SHOULD-NOT-APPEAR',
             'branch_id' => $branch->id,
@@ -278,13 +278,13 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         // Product 1: variant mapping wins over base
         $prod1 = Product::factory()->create();
         $var1 = ProductVariant::factory()->create(['product_id' => $prod1->id, 'name' => 'Double']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'variant_id' => null,
             'pos_item_id' => 'BASE-P1',
             'branch_id' => $branch->id,
         ]);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'variant_id' => $var1->id,
             'pos_item_id' => 'VAR-P1',
@@ -294,7 +294,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         // Product 2: no variant mapping -> fall back to base and put variant name in notes
         $prod2 = Product::factory()->create();
         $var2 = ProductVariant::factory()->create(['product_id' => $prod2->id, 'name' => 'حجم عائلي']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod2->id,
             'variant_id' => null,
             'pos_item_id' => 'BASE-P2',
@@ -304,7 +304,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         // Product 3: variant-only mapping (no base mapping)
         $prod3 = Product::factory()->create();
         $var3 = ProductVariant::factory()->create(['product_id' => $prod3->id, 'name' => 'Single']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod3->id,
             'variant_id' => $var3->id,
             'pos_item_id' => 'VAR-ONLY-P3',
@@ -390,12 +390,12 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
 
         // Product A: branch-specific and global -> branch wins
         $prodA = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodA->id,
             'branch_id' => null,
             'pos_item_id' => 'GLOBAL-A',
         ]);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodA->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'BRANCH-A',
@@ -403,7 +403,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
 
         // Product B: global only -> global is used
         $prodB = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodB->id,
             'branch_id' => null,
             'pos_item_id' => 'GLOBAL-B',
@@ -411,7 +411,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
 
         // Product C: other branch only -> ignored, item dropped
         $prodC = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodC->id,
             'branch_id' => $otherBranch->id,
             'pos_item_id' => 'OTHER-BRANCH-C',
@@ -482,13 +482,13 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         $prodA = Product::factory()->create();
         $prodB = Product::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodA->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'PROD-A',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodB->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'PROD-B',
@@ -533,19 +533,19 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         $prodB = Product::factory()->create();
         $extra = ExtraOptionItem::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodA->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'REF-A',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prodB->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'REF-B',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'extra_option_item_id' => $extra->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'REF-EXTRA',
@@ -582,27 +582,24 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         $this->service->placeOrder($order);
 
         $queries = DB::connection('tenant')->getQueryLog();
-        $mappingQueries = array_filter($queries, fn ($q) => str_contains($q['query'], 'product_pos_mappings'));
+        $productLinkQueries = array_filter($queries, fn ($q) => str_contains($q['query'], 'pos_links') && in_array('product', $q['bindings'], true));
 
-        expect(count($mappingQueries))->toBe(1);
+        // One query for the products of every line, not one per line.
+        expect(count($productLinkQueries))->toBe(1);
     });
 
-    it('prevents duplicate mapping entries even when some columns are NULL (doc: posRefObj mapping)', function () {
+    it('prevents duplicate links even when the branch is NULL (doc: posRefObj mapping)', function () {
         $product = Product::factory()->create();
 
-        ProductPosMapping::create([
+        PosLinks::create([
             'product_id' => $product->id,
-            'variant_id' => null,
-            'extra_option_item_id' => null,
             'branch_id' => null,
             'pos_item_id' => 'POS-1',
         ]);
 
         expect(function () use ($product) {
-            ProductPosMapping::create([
+            PosLinks::create([
                 'product_id' => $product->id,
-                'variant_id' => null,
-                'extra_option_item_id' => null,
                 'branch_id' => null,
                 'pos_item_id' => 'POS-2',
             ]);
@@ -628,7 +625,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
             'pos_mapping_type' => 'notes',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'POS-BASE',
@@ -705,13 +702,13 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         // Product 1: branch variant mapping vs global base mapping -> branch variant wins
         $prod1 = Product::factory()->create(['name' => 'Burger']);
         $var1 = ProductVariant::factory()->create(['product_id' => $prod1->id, 'name' => 'Double']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'variant_id' => null,
             'pos_item_id' => 'GLOBAL-BASE-BURGER',
             'branch_id' => null,
         ]);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'variant_id' => $var1->id,
             'pos_item_id' => 'BRANCH-VAR-BURGER',
@@ -720,7 +717,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
 
         // Product 2: branch-specific base mapping
         $prod2 = Product::factory()->create(['name' => 'Fries']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod2->id,
             'variant_id' => null,
             'pos_item_id' => 'BRANCH-BASE-FRIES',
@@ -730,7 +727,7 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         // Product 3: global variant mapping
         $prod3 = Product::factory()->create(['name' => 'Drink']);
         $var3 = ProductVariant::factory()->create(['product_id' => $prod3->id, 'name' => 'Diet']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod3->id,
             'variant_id' => $var3->id,
             'pos_item_id' => 'GLOBAL-VAR-DIET',
@@ -835,14 +832,14 @@ describe('POST /api/web-orders/place-order posRefObj contract', function () {
         $user = User::factory()->create();
 
         $mappedProduct = Product::factory()->create(['name' => 'Regular Item']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $mappedProduct->id,
             'pos_item_id' => 'REGULAR-MAPPED',
             'branch_id' => $branch->id,
         ]);
 
         $compProduct1 = Product::factory()->create(['name' => 'Comp 1']);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $compProduct1->id,
             'pos_item_id' => 'COMP1-MAPPED',
             'branch_id' => $branch->id,

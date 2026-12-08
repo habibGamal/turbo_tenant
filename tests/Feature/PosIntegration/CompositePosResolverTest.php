@@ -10,23 +10,22 @@ use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
 use App\Plugins\OrderManagement\src\Models\OrderItemComponent;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\OrderDeliveryEligibility;
 use App\Plugins\PosIntegration\src\Services\POS\POSProductResolver;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\PosLinks;
 
 describe('Composite POS Product Resolver', function () {
     it('resolves composite order item with multiple components and precedence rules', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
         $prod1 = Product::factory()->create();
         $var1 = ProductVariant::factory()->create(['product_id' => $prod1->id]);
         $prod2 = Product::factory()->create();
 
         // Branch-specific variant mapping for prod1
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'variant_id' => $var1->id,
             'branch_id' => $branch->id,
@@ -34,7 +33,7 @@ describe('Composite POS Product Resolver', function () {
         ]);
 
         // Global base mapping for prod2
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod2->id,
             'variant_id' => null,
             'branch_id' => null,
@@ -89,12 +88,12 @@ describe('Composite POS Product Resolver', function () {
 
     it('returns null when any component in composite item lacks POS mapping', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
         $prod1 = Product::factory()->create();
         $prod2 = Product::factory()->create(); // unmapped
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'MAPPED-1',
@@ -128,17 +127,17 @@ describe('Composite POS Product Resolver', function () {
 
     it('loads mappings for composite components in a single database query', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
         $prod1 = Product::factory()->create();
         $prod2 = Product::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'MAP-1',
         ]);
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod2->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'MAP-2',
@@ -168,26 +167,26 @@ describe('Composite POS Product Resolver', function () {
         DB::connection('tenant')->enableQueryLog();
         DB::connection('tenant')->flushQueryLog();
 
-        $mappings = $resolver->loadMappingsForOrder($order);
+        $resolver = $resolver->withLinksForOrder($order);
 
         $queries = DB::connection('tenant')->getQueryLog();
-        $mappingQueries = array_filter($queries, fn ($q) => str_contains($q['query'], 'product_pos_mappings'));
+        $mappingQueries = array_filter($queries, fn ($q) => str_contains($q['query'], 'pos_links') && in_array('product', $q['bindings'], true));
 
-        expect(count($mappingQueries))->toBe(1)
-            ->and($mappings)->toHaveCount(2);
+        // One query for all products of the order, however many components it has.
+        expect(count($mappingQueries))->toBe(1);
     });
 
     it('prefers branch mapping over NULL-branch mapping for package-level mapping', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => 101,
             'branch_id' => null,
             'pos_item_id' => 'PKG-GLOBAL',
         ]);
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => 101,
             'branch_id' => $branch->id,
@@ -221,9 +220,9 @@ describe('Composite POS Product Resolver', function () {
 
     it('falls back to NULL-branch mapping when no branch mapping exists', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => 102,
             'branch_id' => null,
@@ -257,9 +256,9 @@ describe('Composite POS Product Resolver', function () {
 
     it('puts components with extras and notes into the item notes for package-level mapping', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => 103,
             'branch_id' => null,
@@ -301,9 +300,9 @@ describe('Composite POS Product Resolver', function () {
 
     it('treats package-mapped combos with unmapped components as eligible', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => 104,
             'branch_id' => null,
@@ -334,7 +333,7 @@ describe('Composite POS Product Resolver', function () {
             'quantity' => 1,
         ]);
 
-        // Verify resolver maps the item successfully even though components have no ProductPosMapping
+        // Verify resolver maps the item successfully even though components have no POS link
         $resolved = $resolver->resolveOrderItem($item, $branch->id);
         expect($resolved)->not->toBeNull()
             ->and($resolved['posRefObj'])->toBe([
@@ -349,10 +348,10 @@ describe('Composite POS Product Resolver', function () {
 
     it('explodes combo with a pos_item extra as extra posRefObj and a notes-type extra to notes', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
         $prod = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'POS-BURGER',
@@ -371,7 +370,7 @@ describe('Composite POS Product Resolver', function () {
         ]);
 
         // Mapping for the pos_item extra
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => null,
             'variant_id' => null,
             'extra_option_item_id' => $posItemExtra->id,
@@ -417,10 +416,10 @@ describe('Composite POS Product Resolver', function () {
 
     it('ensures component notes appear in the POS notes during explode', function () {
         $branch = Branch::factory()->create();
-        $resolver = new POSProductResolver();
+        $resolver = app(POSProductResolver::class);
 
         $prod = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $prod->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'POS-BURGER-2',

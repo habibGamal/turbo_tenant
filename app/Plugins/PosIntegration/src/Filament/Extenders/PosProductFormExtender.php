@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Plugins\PosIntegration\src\Filament\Extenders;
 
 use App\Plugins\CatalogProducts\src\Contracts\ProductFormExtender;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Filament\Components\PosItemSelect;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -28,27 +29,22 @@ final class PosProductFormExtender implements ProductFormExtender
                 ->schema([
                     Repeater::make('posMappings')
                         ->relationship()
+                        ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => [
+                            ...$data,
+                            'linkable_type' => PosLinkType::Product->value,
+                        ])
                         ->schema([
                             Select::make('branch_id')
-                                ->label('الفرع')
+                                ->label('الفرع (اختياري)')
+                                ->helperText('اتركه فارغاً لجميع الفروع')
                                 ->relationship('branch', 'name')
                                 ->searchable()
                                 ->preload()
-                                ->required(),
-                            Select::make('variant_id')
-                                ->relationship('variant', 'name')
-                                ->searchable()
-                                ->preload()
-                                ->label('التنويع (اختياري)'),
-                            Select::make('extra_option_item_id')
-                                ->relationship('extraOptionItem', 'name')
-                                ->searchable()
-                                ->preload()
-                                ->label('عنصر الإضافة (اختياري)'),
+                                ->distinct(),
                             PosItemSelect::make('pos_item_id')
                                 ->required(),
                         ])
-                        ->columns(4)
+                        ->columns(2)
                         ->collapsible()
                         ->defaultItems(0)
                         ->addActionLabel('إضافة ربط جديد مع فرع POS'),

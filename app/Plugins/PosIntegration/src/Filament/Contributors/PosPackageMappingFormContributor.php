@@ -6,8 +6,10 @@ namespace App\Plugins\PosIntegration\src\Filament\Contributors;
 
 use App\Core\Plugins\Contracts\FormComponentContributor;
 use App\Plugins\LocationsDelivery\src\Models\Branch;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Filament\Components\PosItemSelect;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
+use App\Plugins\PosIntegration\src\Models\PosLink;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use Closure;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -72,12 +74,9 @@ final class PosPackageMappingFormContributor implements FormComponentContributor
                                 return;
                             }
 
-                            $mappings = PosLineMapping::query()
-                                ->where('line_type', 'package')
-                                ->where('line_reference_id', $record->getKey())
-                                ->get();
+                            $mappings = app(PosLinkRepository::class)->forTarget(PosLinkType::Package, (int) $record->getKey());
 
-                            $component->state($mappings->map(fn (PosLineMapping $m): array => [
+                            $component->state($mappings->map(fn (PosLink $m): array => [
                                 'branch_id' => $m->branch_id,
                                 'pos_item_id' => $m->pos_item_id,
                             ])->toArray());
@@ -101,23 +100,14 @@ final class PosPackageMappingFormContributor implements FormComponentContributor
                             }
 
                             DB::transaction(function () use ($record, $rows): void {
-                                PosLineMapping::query()
-                                    ->where('line_type', 'package')
-                                    ->where('line_reference_id', $record->getKey())
-                                    ->delete();
-
-                                foreach ($rows as $row) {
-                                    if (empty($row['pos_item_id'])) {
-                                        continue;
-                                    }
-
-                                    PosLineMapping::create([
-                                        'line_type' => 'package',
-                                        'line_reference_id' => $record->getKey(),
+                                app(PosLinkRepository::class)->replaceForTarget(
+                                    PosLinkType::Package,
+                                    (int) $record->getKey(),
+                                    array_map(fn (array $row): array => [
                                         'branch_id' => ! empty($row['branch_id']) ? (int) $row['branch_id'] : null,
-                                        'pos_item_id' => (string) $row['pos_item_id'],
-                                    ]);
-                                }
+                                        'pos_item_id' => ! empty($row['pos_item_id']) ? (string) $row['pos_item_id'] : null,
+                                    ], $rows)
+                                );
                             });
                         }),
                 ]),

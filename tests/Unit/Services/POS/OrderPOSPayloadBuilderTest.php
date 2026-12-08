@@ -19,7 +19,8 @@ use App\Plugins\PosIntegration\src\Services\POS\POSCustomerDataFormatter;
 
 beforeEach(function () {
     $this->productResolver = mock(POSProductResolverInterface::class);
-    $this->productResolver->shouldReceive('withMappings')->andReturnSelf()->byDefault();
+    $this->productResolver->shouldReceive('withLinksForOrder')->andReturnSelf()->byDefault();
+    $this->productResolver->shouldReceive('resolveExtraLines')->andReturn([])->byDefault();
     $this->customerFormatter = new POSCustomerDataFormatter();
     $this->builder = new OrderPOSPayloadBuilder($this->productResolver, $this->customerFormatter);
 });

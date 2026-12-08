@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Plugins\PosIntegration\src\Filament\Extenders;
 
 use App\Plugins\CatalogProducts\src\Contracts\ExtraOptionFormExtender;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Filament\Components\PosItemSelect;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
@@ -35,6 +36,10 @@ final class PosExtraOptionFormExtender implements ExtraOptionFormExtender
                 ->live(),
             Repeater::make('posMappings')
                 ->relationship()
+                ->mutateRelationshipDataBeforeCreateUsing(fn (array $data): array => [
+                    ...$data,
+                    'linkable_type' => PosLinkType::ExtraItem->value,
+                ])
                 ->schema([
                     PosItemSelect::make('pos_item_id')
                         ->columnSpan(2),

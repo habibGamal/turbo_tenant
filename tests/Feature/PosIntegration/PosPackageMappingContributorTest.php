@@ -8,13 +8,14 @@ use App\Models\User;
 use App\Plugins\CatalogProducts\src\Models\Product;
 use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\PosIntegration\src\Filament\Contributors\PosPackageMappingFormContributor;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
+use App\Plugins\PosIntegration\src\Models\PosLink;
 use Filament\Forms\Components\Repeater;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Tests\Support\PosLinks;
 
 beforeEach(function () {
     $this->user = User::factory()->create(['is_admin' => true]);
@@ -68,13 +69,13 @@ describe('PosPackageMappingFormContributor', function () {
         $product = Product::factory()->create();
         $branch = Branch::factory()->create();
 
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => $product->id,
             'branch_id' => $branch->id,
             'pos_item_id' => 'POS-HYDRATE-1',
         ]);
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => $product->id,
             'branch_id' => null,
@@ -103,7 +104,7 @@ describe('PosPackageMappingFormContributor', function () {
         $branch2 = Branch::factory()->create();
 
         // Old existing row that should be replaced
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => $product->id,
             'branch_id' => $branch1->id,
@@ -119,8 +120,8 @@ describe('PosPackageMappingFormContributor', function () {
         $repeater->state($newState);
         $repeater->saveRelationships();
 
-        $mappings = PosLineMapping::where('line_type', 'package')
-            ->where('line_reference_id', $product->id)
+        $mappings = PosLink::where('linkable_type', 'package')
+            ->where('linkable_id', $product->id)
             ->get();
 
         expect($mappings)->toHaveCount(2)

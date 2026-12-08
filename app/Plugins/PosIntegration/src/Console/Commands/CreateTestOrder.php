@@ -21,8 +21,9 @@ use App\Plugins\OrderManagement\src\Enums\PaymentStatus;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
 use App\Plugins\OrderManagement\src\Models\OrderItemExtra;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Services\OrderPOSService;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use BackedEnum;
 use Exception;
 use Illuminate\Console\Command;
@@ -232,15 +233,7 @@ final class CreateTestOrder extends Command
             );
 
             // Create POS mapping for extra option item
-            ProductPosMapping::query()->firstOrCreate(
-                [
-                    'extra_option_item_id' => $extraItem->id,
-                ],
-                [
-                    'extra_option_item_id' => $extraItem->id,
-                    'pos_item_id' => 'P000012',
-                ]
-            );
+            app(PosLinkRepository::class)->set(PosLinkType::ExtraItem, (int) $extraItem->id, null, 'P000012');
         }
 
         return $extraOption;
@@ -303,10 +296,7 @@ final class CreateTestOrder extends Command
         ]);
 
         // Create POS mapping for pizza
-        ProductPosMapping::query()->create([
-            'product_id' => $pizza->id,
-            'pos_item_id' => 'P000003',
-        ]);
+        app(PosLinkRepository::class)->set(PosLinkType::Product, (int) $pizza->id, null, 'P000003');
 
         // Create variants for pizza
         $smallVariant = ProductVariant::query()->create([
@@ -318,11 +308,7 @@ final class CreateTestOrder extends Command
         ]);
 
         // Create POS mapping for small variant
-        ProductPosMapping::query()->create([
-            'product_id' => $pizza->id,
-            'variant_id' => $smallVariant->id,
-            'pos_item_id' => 'P000004',
-        ]);
+        app(PosLinkRepository::class)->set(PosLinkType::Variant, (int) $smallVariant->id, null, 'P000004');
 
         $largeVariant = ProductVariant::query()->create([
             'product_id' => $pizza->id,
@@ -333,11 +319,7 @@ final class CreateTestOrder extends Command
         ]);
 
         // Create POS mapping for large variant
-        ProductPosMapping::query()->create([
-            'product_id' => $pizza->id,
-            'variant_id' => $largeVariant->id,
-            'pos_item_id' => 'P000005',
-        ]);
+        app(PosLinkRepository::class)->set(PosLinkType::Variant, (int) $largeVariant->id, null, 'P000005');
 
         $products[] = $pizza;
 
@@ -354,10 +336,7 @@ final class CreateTestOrder extends Command
         ]);
 
         // Create POS mapping for burger
-        ProductPosMapping::query()->create([
-            'product_id' => $burger->id,
-            'pos_item_id' => 'P000006',
-        ]);
+        app(PosLinkRepository::class)->set(PosLinkType::Product, (int) $burger->id, null, 'P000006');
 
         $products[] = $burger;
 
@@ -374,10 +353,7 @@ final class CreateTestOrder extends Command
         ]);
 
         // Create POS mapping for chicken
-        ProductPosMapping::query()->create([
-            'product_id' => $chicken->id,
-            'pos_item_id' => 'P000007',
-        ]);
+        app(PosLinkRepository::class)->set(PosLinkType::Product, (int) $chicken->id, null, 'P000007');
 
         $products[] = $chicken;
 

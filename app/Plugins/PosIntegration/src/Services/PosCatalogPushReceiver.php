@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Plugins\PosIntegration\src\Services;
 
 use App\Plugins\CatalogProducts\src\Contracts\ProductCatalogUpdater;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 
 /**
  * Receives the catalog push from the products-source POS (ADR 0003): a change of
@@ -14,7 +14,10 @@ use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
  */
 final readonly class PosCatalogPushReceiver
 {
-    public function __construct(private ProductCatalogUpdater $updater) {}
+    public function __construct(
+        private ProductCatalogUpdater $updater,
+        private PosLinkRepository $links,
+    ) {}
 
     /**
      * @param  list<array{productRef: string, price?: float|int|string|null, isActive?: bool|null}>  $items
@@ -27,15 +30,9 @@ final readonly class PosCatalogPushReceiver
         $unlinked = [];
 
         foreach ($items as $item) {
-            $productIds = ProductPosMapping::query()
-                ->where('pos_item_id', $item['productRef'])
-                ->whereNotNull('product_id')
-                ->whereNull('variant_id')
-                ->whereNull('extra_option_item_id')
-                ->distinct()
-                ->pluck('product_id');
+            $productIds = $this->links->idsForRef(PosLinkType::Product, (string) $item['productRef']);
 
-            if ($productIds->isEmpty()) {
+            if ($productIds === []) {
                 $unlinked[] = $item['productRef'];
 
                 continue;

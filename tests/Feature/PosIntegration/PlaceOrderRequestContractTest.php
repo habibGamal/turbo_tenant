@@ -13,11 +13,11 @@ use App\Plugins\OrderManagement\src\Enums\OrderType;
 use App\Plugins\OrderManagement\src\Enums\PaymentMethod;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\OrderPOSService;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
 use Illuminate\Support\Facades\Http;
 use Tests\Feature\PosIntegration\Support\PosOrderFixture;
+use Tests\Support\PosLinks;
 
 beforeEach(function () {
     $this->posMasterClient = mock(PosMasterClient::class);
@@ -490,7 +490,7 @@ describe('POST /api/web-orders/place-order request contract', function () {
         $productMapped = Product::factory()->create();
         $productUnmapped = Product::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $productMapped->id,
             'pos_item_id' => 'MAPPED-ITEM',
             'branch_id' => $branch->id,

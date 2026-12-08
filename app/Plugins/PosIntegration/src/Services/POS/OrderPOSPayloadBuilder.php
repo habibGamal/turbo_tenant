@@ -7,10 +7,8 @@ namespace App\Plugins\PosIntegration\src\Services\POS;
 use App\Plugins\OrderManagement\src\Enums\OrderType;
 use App\Plugins\OrderManagement\src\Enums\PaymentMethod;
 use App\Plugins\OrderManagement\src\Models\Order;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\OrderPOSPayloadBuilderInterface;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\POSProductResolverInterface;
-use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 final class OrderPOSPayloadBuilder implements OrderPOSPayloadBuilderInterface
@@ -33,15 +31,8 @@ final class OrderPOSPayloadBuilder implements OrderPOSPayloadBuilderInterface
         $userData = $this->customerFormatter->format($order);
         $orderItems = [];
 
-        // Preload all mappings for the whole order in ONE query
-        $mappings = $this->loadMappingsForOrder($order);
-        $lineMappings = method_exists($this->productResolver, 'loadLineMappingsForOrder')
-            ? $this->productResolver->loadLineMappingsForOrder($order)
-            : collect();
-
-        $resolver = method_exists($this->productResolver, 'withLineMappings')
-            ? $this->productResolver->withMappings($mappings)->withLineMappings($lineMappings)
-            : $this->productResolver->withMappings($mappings);
+        // Preload every POS link of the order in a fixed number of queries
+        $resolver = $this->productResolver->withLinksForOrder($order);
 
         foreach ($order->items as $item) {
             $resolvedItem = $resolver->resolveOrderItem($item, $order->branch_id);
@@ -49,9 +40,7 @@ final class OrderPOSPayloadBuilder implements OrderPOSPayloadBuilderInterface
             if ($resolvedItem !== null) {
                 $orderItems[] = $resolvedItem;
 
-                if (method_exists($resolver, 'resolveExtraLines')) {
-                    array_push($orderItems, ...$resolver->resolveExtraLines($item, $order->branch_id));
-                }
+                array_push($orderItems, ...$resolver->resolveExtraLines($item, $order->branch_id));
             }
         }
 
@@ -97,83 +86,6 @@ final class OrderPOSPayloadBuilder implements OrderPOSPayloadBuilderInterface
         $tenantKey = tenant() ? (string) tenant()->getTenantKey() : 'central';
 
         return hash('sha256', implode('|', ['web-order', $tenantKey, (string) $order->id, (string) $order->order_number]));
-    }
-
-    /**
-     * Load all mappings for an order in a single database query.
-     *
-     * @return Collection<int, ProductPosMapping>
-     */
-    public function loadMappingsForOrder(Order $order): Collection
-    {
-        if (method_exists($this->productResolver, 'loadMappingsForOrder')) {
-            return $this->productResolver->loadMappingsForOrder($order);
-        }
-
-        $productIds = $order->items->pluck('product_id')->filter()->unique()->values()->all();
-        $variantIds = [];
-        $extraOptionItemIds = $order->items->flatMap->extras->pluck('extra_option_item_id')->filter()->unique()->values()->all();
-
-        foreach ($order->items as $item) {
-            if ($item->relationLoaded('components')) {
-                foreach ($item->components as $component) {
-                    if ($component->product_id) {
-                        $productIds[] = $component->product_id;
-                    }
-                    if ($component->variant_id) {
-                        $variantIds[] = $component->variant_id;
-                    }
-                    if (! empty($component->extras) && is_array($component->extras)) {
-                        foreach ($component->extras as $extra) {
-                            $extraId = $extra['extra_option_item_id'] ?? $extra['id'] ?? null;
-                            if ($extraId) {
-                                $extraOptionItemIds[] = (int) $extraId;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        $productIds = array_values(array_unique(array_filter($productIds)));
-        $variantIds = array_values(array_unique(array_filter($variantIds)));
-
-        if (empty($productIds) && empty($variantIds) && empty($extraOptionItemIds)) {
-            return collect();
-        }
-
-        return ProductPosMapping::query()
-            ->where(function ($query) use ($order) {
-                if ($order->branch_id !== null) {
-                    $query->where('branch_id', $order->branch_id)
-                        ->orWhereNull('branch_id');
-                } else {
-                    $query->whereNull('branch_id');
-                }
-            })
-            ->where(function ($query) use ($productIds, $variantIds, $extraOptionItemIds) {
-                $hasCondition = false;
-                if (! empty($productIds)) {
-                    $query->whereIn('product_id', $productIds);
-                    $hasCondition = true;
-                }
-                if (! empty($variantIds)) {
-                    if ($hasCondition) {
-                        $query->orWhereIn('variant_id', $variantIds);
-                    } else {
-                        $query->whereIn('variant_id', $variantIds);
-                        $hasCondition = true;
-                    }
-                }
-                if (! empty($extraOptionItemIds)) {
-                    if ($hasCondition) {
-                        $query->orWhereIn('extra_option_item_id', $extraOptionItemIds);
-                    } else {
-                        $query->whereIn('extra_option_item_id', $extraOptionItemIds);
-                    }
-                }
-            })
-            ->get();
     }
 
     /**
