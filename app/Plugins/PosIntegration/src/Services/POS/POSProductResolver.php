@@ -7,232 +7,41 @@ namespace App\Plugins\PosIntegration\src\Services\POS;
 use App\Plugins\CatalogProducts\src\Models\ExtraOptionItem;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
-use App\Plugins\OrderManagement\src\Models\OrderItemComponent;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Enums\PosNoteLabel;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\POSProductResolverInterface;
-use Illuminate\Support\Collection;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use Illuminate\Support\Facades\Log;
 
 final class POSProductResolver implements POSProductResolverInterface
 {
     /**
-     * @var Collection<int, ProductPosMapping>|null
+     * Links preloaded for one order: ['branch' => ?int, 'refs' => type => [id => posRef]].
+     *
+     * @var array{branch: int|null, refs: array<string, array<int, string>>}|null
      */
-    private ?Collection $mappings = null;
-
-    /**
-     * @var Collection<int, PosLineMapping>|null
-     */
-    private ?Collection $lineMappings = null;
+    private ?array $preloaded = null;
 
     /**
      * @var array<int, string>
      */
     private array $extraMappingTypes = [];
 
-    /**
-     * Return a new resolver instance with preloaded mappings.
-     *
-     * @param  Collection<int, ProductPosMapping>  $mappings
-     */
-    public function withMappings(Collection $mappings, ?Collection $lineMappings = null): static
-    {
-        $clone = clone $this;
-        $clone->mappings = $mappings;
-        if ($lineMappings !== null) {
-            $clone->lineMappings = $lineMappings;
-        }
-        $clone->extraMappingTypes = $this->extraMappingTypes;
-
-        return $clone;
-    }
+    public function __construct(private readonly PosLinkRepository $links) {}
 
     /**
-     * Return a new resolver instance with preloaded line mappings.
-     *
-     * @param  Collection<int, PosLineMapping>  $lineMappings
+     * Return a new resolver with the links of a whole order loaded in a fixed number of queries.
      */
-    public function withLineMappings(Collection $lineMappings): static
-    {
-        $clone = clone $this;
-        $clone->lineMappings = $lineMappings;
-        $clone->extraMappingTypes = $this->extraMappingTypes;
-
-        return $clone;
-    }
-
-    /**
-     * Load all mappings for an order in a single database query.
-     *
-     * @return Collection<int, ProductPosMapping>
-     */
-    public function loadMappingsForOrder(Order $order): Collection
+    public function withLinksForOrder(Order $order): static
     {
         $items = $order->relationLoaded('items')
             ? $order->items
             : $order->items()->with(['extras', 'components'])->get();
 
-        $this->lineMappings = $this->loadLineMappingsForItems($items, $order->branch_id);
+        $clone = clone $this;
+        $clone->preloaded = $clone->loadRefsForItems($items, $order->branch_id);
 
-        return $this->loadMappingsForItems($items, $order->branch_id);
-    }
-
-    /**
-     * Load all line mappings for an order in a single database query.
-     *
-     * @return Collection<int, PosLineMapping>
-     */
-    public function loadLineMappingsForOrder(Order $order): Collection
-    {
-        $items = $order->relationLoaded('items')
-            ? $order->items
-            : $order->items()->with(['components'])->get();
-
-        return $this->loadLineMappingsForItems($items, $order->branch_id);
-    }
-
-    /**
-     * Load all line mappings for given items and branch in a single database query.
-     *
-     * @param  iterable<OrderItem>  $items
-     * @return Collection<int, PosLineMapping>
-     */
-    public function loadLineMappingsForItems(iterable $items, ?int $branchId): Collection
-    {
-        $compositeItems = [];
-        foreach ($items as $item) {
-            if (! $item->isProductLine() && ! empty($item->line_reference_id)) {
-                $compositeItems[] = [
-                    'line_type' => $item->line_type,
-                    'line_reference_id' => (int) $item->line_reference_id,
-                ];
-            }
-        }
-
-        if (empty($compositeItems)) {
-            return collect();
-        }
-
-        $lineTypes = array_values(array_unique(array_column($compositeItems, 'line_type')));
-        $lineRefIds = array_values(array_unique(array_column($compositeItems, 'line_reference_id')));
-
-        return PosLineMapping::query()
-            ->where(function ($query) use ($branchId) {
-                if ($branchId !== null) {
-                    $query->where('branch_id', $branchId)
-                        ->orWhereNull('branch_id');
-                } else {
-                    $query->whereNull('branch_id');
-                }
-            })
-            ->whereIn('line_type', $lineTypes)
-            ->whereIn('line_reference_id', $lineRefIds)
-            ->get();
-    }
-
-    /**
-     * Load all mappings for given items and branch in a single database query.
-     *
-     * @param  iterable<OrderItem>  $items
-     * @return Collection<int, ProductPosMapping>
-     */
-    public function loadMappingsForItems(iterable $items, ?int $branchId): Collection
-    {
-        $productIds = [];
-        $variantIds = [];
-        $extraOptionItemIds = [];
-
-        foreach ($items as $item) {
-            if ($item->product_id) {
-                $productIds[] = $item->product_id;
-            }
-            if ($item->variant_id) {
-                $variantIds[] = $item->variant_id;
-            }
-
-            foreach ($item->extras as $extra) {
-                if ($extra->extra_option_item_id) {
-                    $extraOptionItemIds[] = $extra->extra_option_item_id;
-                }
-            }
-
-            $components = $item->relationLoaded('components')
-                ? $item->components
-                : (method_exists($item, 'components') ? $item->components()->get() : []);
-
-            foreach ($components as $component) {
-                if ($component->product_id) {
-                    $productIds[] = $component->product_id;
-                }
-                if ($component->variant_id) {
-                    $variantIds[] = $component->variant_id;
-                }
-                if (! empty($component->extras) && is_array($component->extras)) {
-                    foreach ($component->extras as $extra) {
-                        $extraId = $extra['extra_option_item_id'] ?? $extra['id'] ?? null;
-                        if ($extraId) {
-                            $extraOptionItemIds[] = (int) $extraId;
-                        }
-                    }
-                }
-            }
-        }
-
-        $productIds = array_values(array_unique(array_filter($productIds)));
-        $variantIds = array_values(array_unique(array_filter($variantIds)));
-        $extraOptionItemIds = array_values(array_unique(array_filter($extraOptionItemIds)));
-
-        if (! empty($extraOptionItemIds)) {
-            $types = ExtraOptionItem::query()
-                ->whereIn('id', $extraOptionItemIds)
-                ->pluck('pos_mapping_type', 'id')
-                ->toArray();
-
-            foreach ($types as $id => $type) {
-                $this->extraMappingTypes[(int) $id] = $type ?: 'pos_item';
-            }
-        }
-
-        if (empty($productIds) && empty($variantIds) && empty($extraOptionItemIds)) {
-            return collect();
-        }
-
-        return ProductPosMapping::query()
-            ->where(function ($query) use ($branchId) {
-                if ($branchId !== null) {
-                    $query->where('branch_id', $branchId)
-                        ->orWhereNull('branch_id');
-                } else {
-                    $query->whereNull('branch_id');
-                }
-            })
-            ->where(function ($query) use ($productIds, $variantIds, $extraOptionItemIds) {
-                // Grouped, so the OR never escapes the branch condition above.
-                $hasCondition = false;
-                if ($productIds !== []) {
-                    $query->whereIn('product_id', $productIds);
-                    $hasCondition = true;
-                }
-                if ($variantIds !== []) {
-                    if ($hasCondition) {
-                        $query->orWhereIn('variant_id', $variantIds);
-                    } else {
-                        $query->whereIn('variant_id', $variantIds);
-                        $hasCondition = true;
-                    }
-                }
-                if ($extraOptionItemIds !== []) {
-                    if ($hasCondition) {
-                        $query->orWhereIn('extra_option_item_id', $extraOptionItemIds);
-                    } else {
-                        $query->whereIn('extra_option_item_id', $extraOptionItemIds);
-                        $hasCondition = true;
-                    }
-                }
-            })
-            ->get();
+        return $clone;
     }
 
     /**
@@ -272,61 +81,31 @@ final class POSProductResolver implements POSProductResolverInterface
             $notesData[PosNoteLabel::WEIGHT->value] = '('.$item->weight_multiplier.' x) '.$weightLabel;
         }
 
-        $mappings = $this->mappings ?? $this->loadMappingsForItems([$item], $branchId);
+        $refs = $this->refsFor($item, $branchId);
 
         // Mapped add-ons go to the POS as their own lines (see resolveExtraLines);
         // only the rest are described in the item notes.
-        $noteExtras = $item->extras->reject(fn ($extra) => $this->mappedExtraRef($extra, $mappings, $branchId) !== null);
+        $noteExtras = $item->extras->reject(fn ($extra) => $this->mappedExtraRef($extra, $refs) !== null);
         if ($noteExtras->isNotEmpty()) {
             $notesData[PosNoteLabel::EXTRAS->value] = $noteExtras
                 ->map(fn ($extra) => $this->extraName($extra).' (x'.$this->formatQuantity((float) $extra->quantity).')')
                 ->join(', ');
         }
 
-        $mainProductRef = null;
-
-        // 1. If item has a variant, prioritize variant-specific mapping
-        if ($item->variant_id) {
-            $variantMapping = $mappings->first(function ($m) use ($item, $branchId) {
-                return (int) $m->product_id === (int) $item->product_id
-                    && (int) $m->variant_id === (int) $item->variant_id
-                    && $branchId !== null && (int) $m->branch_id === (int) $branchId;
-            }) ?? $mappings->first(function ($m) use ($item) {
-                return (int) $m->product_id === (int) $item->product_id
-                    && (int) $m->variant_id === (int) $item->variant_id
-                    && $m->branch_id === null;
-            });
-
-            if ($variantMapping) {
-                $mainProductRef = $variantMapping->pos_item_id;
-            }
-        }
+        // The variant's own link wins, then the product's link (a variant without a link
+        // is sent as its product).
+        $mainProductRef = $this->productOrVariantRef(
+            $item->product_id ? (int) $item->product_id : null,
+            $item->variant_id ? (int) $item->variant_id : null,
+            $refs
+        );
 
         // The chosen variant always goes in the notes, even when the variant has
-        // its own POS mapping: that mapping often points at the same POS product
+        // its own POS link: that link often points at the same POS product
         // as the base item, so without the note the cashier can't tell which
         // variant the customer picked.
         if (($variantName = $this->variantName($item)) !== null) {
             $notesData[PosNoteLabel::TYPE->value] = $variantName;
-        }
-
-        // 2. If no variant mapping found, look for base product mapping
-        if (! $mainProductRef) {
-            $mainProductMapping = $mappings->first(function ($m) use ($item, $branchId) {
-                return (int) $m->product_id === (int) $item->product_id
-                    && $m->variant_id === null
-                    && $m->extra_option_item_id === null
-                    && $branchId !== null && (int) $m->branch_id === (int) $branchId;
-            }) ?? $mappings->first(function ($m) use ($item) {
-                return (int) $m->product_id === (int) $item->product_id
-                    && $m->variant_id === null
-                    && $m->extra_option_item_id === null
-                    && $m->branch_id === null;
-            });
-
-            if ($mainProductMapping) {
-                $mainProductRef = $mainProductMapping->pos_item_id;
-            }
         }
 
         // If neither variant nor base product mapping exists, item cannot be mapped
@@ -361,7 +140,7 @@ final class POSProductResolver implements POSProductResolverInterface
             return [];
         }
 
-        $mappings = $this->mappings ?? $this->loadMappingsForItems([$item], $branchId);
+        $refs = $this->refsFor($item, $branchId);
         $soldByWeight = $item->weight_option_value_id && $item->weight_multiplier;
         $itemCount = $soldByWeight ? (float) $item->weight_multiplier : (float) $item->quantity;
 
@@ -370,7 +149,7 @@ final class POSProductResolver implements POSProductResolverInterface
 
         $lines = [];
         foreach ($item->extras as $extra) {
-            $ref = $this->mappedExtraRef($extra, $mappings, $branchId);
+            $ref = $this->mappedExtraRef($extra, $refs);
             if ($ref === null) {
                 continue;
             }
@@ -392,10 +171,100 @@ final class POSProductResolver implements POSProductResolverInterface
     }
 
     /**
+     * POS refs (type => id => ref) that apply to the given items for a branch.
+     *
+     * @param  iterable<OrderItem>  $items
+     * @return array{branch: int|null, refs: array<string, array<int, string>>}
+     */
+    private function loadRefsForItems(iterable $items, ?int $branchId): array
+    {
+        /** @var array<string, array<int, int>> $ids */
+        $ids = [];
+
+        foreach ($items as $item) {
+            if (! $item->isProductLine()) {
+                if (! empty($item->line_reference_id)) {
+                    $ids[(string) $item->line_type][] = (int) $item->line_reference_id;
+                }
+            }
+
+            if ($item->product_id) {
+                $ids[PosLinkType::Product->value][] = (int) $item->product_id;
+            }
+            if ($item->variant_id) {
+                $ids[PosLinkType::Variant->value][] = (int) $item->variant_id;
+            }
+
+            foreach ($item->extras as $extra) {
+                if ($extra->extra_option_item_id) {
+                    $ids[PosLinkType::ExtraItem->value][] = (int) $extra->extra_option_item_id;
+                }
+            }
+
+            $components = $item->relationLoaded('components')
+                ? $item->components
+                : (method_exists($item, 'components') ? $item->components()->get() : []);
+
+            foreach ($components as $component) {
+                if ($component->product_id) {
+                    $ids[PosLinkType::Product->value][] = (int) $component->product_id;
+                }
+                if ($component->variant_id) {
+                    $ids[PosLinkType::Variant->value][] = (int) $component->variant_id;
+                }
+                if (! empty($component->extras) && is_array($component->extras)) {
+                    foreach ($component->extras as $extra) {
+                        $extraId = $extra['extra_option_item_id'] ?? $extra['id'] ?? null;
+                        if ($extraId) {
+                            $ids[PosLinkType::ExtraItem->value][] = (int) $extraId;
+                        }
+                    }
+                }
+            }
+        }
+
+        $extraIds = array_values(array_unique($ids[PosLinkType::ExtraItem->value] ?? []));
+        if ($extraIds !== []) {
+            $types = ExtraOptionItem::query()
+                ->whereIn('id', $extraIds)
+                ->pluck('pos_mapping_type', 'id')
+                ->toArray();
+
+            foreach ($types as $id => $type) {
+                $this->extraMappingTypes[(int) $id] = $type ?: 'pos_item';
+            }
+        }
+
+        $refs = [];
+        foreach ($ids as $type => $typeIds) {
+            $refs[$type] = $this->links->refsForBranch($type, $typeIds, $branchId);
+        }
+
+        return ['branch' => $branchId, 'refs' => $refs];
+    }
+
+    /**
+     * Refs for an item: the order preload when it matches the branch, else loaded for this item alone.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function refsFor(OrderItem $item, ?int $branchId): array
+    {
+        if ($this->preloaded !== null && $this->preloaded['branch'] === $branchId) {
+            return $this->preloaded['refs'];
+        }
+
+        return $this->loadRefsForItems([$item], $branchId)['refs'];
+    }
+
+    /**
      * The POS ref an add-on is sent as, or null when it stays in the notes
      * (pos_mapping_type 'notes', no extra option item, or no mapping).
      */
-    private function mappedExtraRef(mixed $extra, Collection $mappings, ?int $branchId): ?string
+    /**
+     * @param  array<string, array<int, string>>  $refs
+     */
+    private function mappedExtraRef(mixed $extra, array $refs): ?string
     {
         if (! $extra->extra_option_item_id) {
             return null;
@@ -409,7 +278,7 @@ final class POSProductResolver implements POSProductResolverInterface
             return null;
         }
 
-        return $this->resolveExtraMapping((int) $extra->extra_option_item_id, $mappings, $branchId)?->pos_item_id;
+        return $refs[PosLinkType::ExtraItem->value][(int) $extra->extra_option_item_id] ?? null;
     }
 
     /**
@@ -464,27 +333,18 @@ final class POSProductResolver implements POSProductResolverInterface
      */
     private function resolveCompositeOrderItem(OrderItem $item, ?int $branchId): ?array
     {
-        $lineMappings = $this->lineMappings ?? $this->loadLineMappingsForItems([$item], $branchId);
-
-        $packageMapping = $lineMappings->first(function ($m) use ($item, $branchId) {
-            return $m->line_type === $item->line_type
-                && (int) $m->line_reference_id === (int) $item->line_reference_id
-                && $branchId !== null && (int) $m->branch_id === (int) $branchId;
-        }) ?? $lineMappings->first(function ($m) use ($item) {
-            return $m->line_type === $item->line_type
-                && (int) $m->line_reference_id === (int) $item->line_reference_id
-                && $m->branch_id === null;
-        });
+        $refs = $this->refsFor($item, $branchId);
+        $packageRef = $refs[(string) $item->line_type][(int) $item->line_reference_id] ?? null;
 
         $components = $item->relationLoaded('components')
             ? $item->components
             : $item->components()->get();
 
         // 1. Package-level mapping: send ONE posRefObj for the combo, components with extras and notes in notes
-        if ($packageMapping !== null) {
+        if ($packageRef !== null) {
             $posRefObj = [
                 [
-                    'productRef' => $packageMapping->pos_item_id,
+                    'productRef' => $packageRef,
                     'quantity' => 1,
                 ],
             ];
@@ -541,12 +401,11 @@ final class POSProductResolver implements POSProductResolverInterface
             return null;
         }
 
-        $mappings = $this->mappings ?? $this->loadMappingsForItems([$item], $branchId);
         $posRefObj = [];
         $extraNotesByComponent = [];
 
         foreach ($components as $component) {
-            $productRef = $this->resolveComponentRef($component, $mappings, $branchId);
+            $productRef = $this->productOrVariantRef($component->product_id ? (int) $component->product_id : null, $component->variant_id ? (int) $component->variant_id : null, $refs);
 
             if (! $productRef) {
                 Log::warning("POS mapping missing for composite line component: {$component->product_name} (product ID {$component->product_id})");
@@ -569,14 +428,14 @@ final class POSProductResolver implements POSProductResolverInterface
                     }
 
                     $mappingType = $this->getExtraMappingType($extraOptionItemId);
-                    $extraMapping = $mappingType === 'pos_item'
-                        ? $this->resolveExtraMapping($extraOptionItemId, $mappings, $branchId)
+                    $extraRef = $mappingType === 'pos_item'
+                        ? ($refs[PosLinkType::ExtraItem->value][$extraOptionItemId] ?? null)
                         : null;
 
-                    if ($extraMapping !== null) {
+                    if ($extraRef !== null) {
                         $extraQty = (float) ($extra['quantity'] ?? 1);
                         $posRefObj[] = [
-                            'productRef' => $extraMapping->pos_item_id,
+                            'productRef' => $extraRef,
                             'quantity' => fmod($extraQty, 1.0) === 0.0 ? (int) $extraQty : $extraQty,
                         ];
                     } else {
@@ -633,17 +492,6 @@ final class POSProductResolver implements POSProductResolverInterface
         ];
     }
 
-    private function resolveExtraMapping(int $extraOptionItemId, Collection $mappings, ?int $branchId): ?ProductPosMapping
-    {
-        return $mappings->first(function ($m) use ($extraOptionItemId, $branchId) {
-            return (int) $m->extra_option_item_id === $extraOptionItemId
-                && $branchId !== null && (int) $m->branch_id === (int) $branchId;
-        }) ?? $mappings->first(function ($m) use ($extraOptionItemId) {
-            return (int) $m->extra_option_item_id === $extraOptionItemId
-                && $m->branch_id === null;
-        });
-    }
-
     private function getExtraMappingType(int $extraOptionItemId): string
     {
         if (isset($this->extraMappingTypes[$extraOptionItemId])) {
@@ -657,40 +505,18 @@ final class POSProductResolver implements POSProductResolverInterface
         return $this->extraMappingTypes[$extraOptionItemId] = ($type ?: 'pos_item');
     }
 
-    private function resolveComponentRef(OrderItemComponent $component, Collection $mappings, ?int $branchId): ?string
+    /**
+     * The variant's own link, else the product's link.
+     *
+     * @param  array<string, array<int, string>>  $refs
+     */
+    private function productOrVariantRef(?int $productId, ?int $variantId, array $refs): ?string
     {
-        $productId = (int) $component->product_id;
-        $variantId = $component->variant_id ? (int) $component->variant_id : null;
-
-        if ($variantId !== null) {
-            $variantMapping = $mappings->first(function ($m) use ($productId, $variantId, $branchId) {
-                return (int) $m->product_id === $productId
-                    && (int) $m->variant_id === $variantId
-                    && $branchId !== null && (int) $m->branch_id === (int) $branchId;
-            }) ?? $mappings->first(function ($m) use ($productId, $variantId) {
-                return (int) $m->product_id === $productId
-                    && (int) $m->variant_id === $variantId
-                    && $m->branch_id === null;
-            });
-
-            if ($variantMapping) {
-                return $variantMapping->pos_item_id;
-            }
+        if ($variantId !== null && isset($refs[PosLinkType::Variant->value][$variantId])) {
+            return $refs[PosLinkType::Variant->value][$variantId];
         }
 
-        $baseMapping = $mappings->first(function ($m) use ($productId, $branchId) {
-            return (int) $m->product_id === $productId
-                && $m->variant_id === null
-                && $m->extra_option_item_id === null
-                && $branchId !== null && (int) $m->branch_id === (int) $branchId;
-        }) ?? $mappings->first(function ($m) use ($productId) {
-            return (int) $m->product_id === $productId
-                && $m->variant_id === null
-                && $m->extra_option_item_id === null
-                && $m->branch_id === null;
-        });
-
-        return $baseMapping?->pos_item_id;
+        return $productId !== null ? ($refs[PosLinkType::Product->value][$productId] ?? null) : null;
     }
 
     /**

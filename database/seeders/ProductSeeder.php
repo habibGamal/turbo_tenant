@@ -9,10 +9,11 @@ use App\Models\Category;
 use App\Models\ExtraOption;
 use App\Models\ExtraOptionItem;
 use App\Models\Product;
-use App\Models\ProductPosMapping;
 use App\Models\ProductVariant;
 use App\Models\Section;
 use App\Models\WeightOption;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use Illuminate\Database\Seeder;
 
 final class ProductSeeder extends Seeder
@@ -96,11 +97,12 @@ final class ProductSeeder extends Seeder
 
                         // Create POS mappings for this extra item across branches
                         foreach ($branches as $branch) {
-                            ProductPosMapping::create([
-                                'extra_option_item_id' => $extraItem->id,
-                                'branch_id' => $branch->id,
-                                'pos_item_id' => 'EXTRA_'.mb_strtoupper(str_replace(' ', '_', $extraItem->name)).'_'.$branch->id,
-                            ]);
+                            app(PosLinkRepository::class)->set(
+                                PosLinkType::ExtraItem,
+                                (int) $extraItem->id,
+                                (int) $branch->id,
+                                'EXTRA_'.mb_strtoupper(str_replace(' ', '_', $extraItem->name)).'_'.$branch->id
+                            );
                         }
                     }
                 }
@@ -120,11 +122,12 @@ final class ProductSeeder extends Seeder
 
                 // Create POS mappings for the product across all branches
                 foreach ($branches as $branch) {
-                    ProductPosMapping::create([
-                        'product_id' => $product->id,
-                        'branch_id' => $branch->id,
-                        'pos_item_id' => 'PROD_'.$product->id.'_BR_'.$branch->id,
-                    ]);
+                    app(PosLinkRepository::class)->set(
+                        PosLinkType::Product,
+                        (int) $product->id,
+                        (int) $branch->id,
+                        'PROD_'.$product->id.'_BR_'.$branch->id
+                    );
                 }
 
                 // 50% chance to have variants
@@ -145,12 +148,12 @@ final class ProductSeeder extends Seeder
 
                         // Create POS mappings for variants across all branches
                         foreach ($branches as $branch) {
-                            ProductPosMapping::create([
-                                'product_id' => $product->id,
-                                'variant_id' => $variant->id,
-                                'branch_id' => $branch->id,
-                                'pos_item_id' => 'PROD_'.$product->id.'_VAR_'.$variant->id.'_BR_'.$branch->id,
-                            ]);
+                            app(PosLinkRepository::class)->set(
+                                PosLinkType::Variant,
+                                (int) $variant->id,
+                                (int) $branch->id,
+                                'PROD_'.$product->id.'_VAR_'.$variant->id.'_BR_'.$branch->id
+                            );
                         }
                     }
                 }

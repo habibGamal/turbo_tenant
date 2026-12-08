@@ -8,7 +8,7 @@ There are two different credentials, one per direction. Mixing them up is the mo
 
 | Direction | Credential | Created where | Pasted where | Sent as |
 | --- | --- | --- | --- | --- |
-| Website → POS (place order, shift id, can accept, product import) | **POS web API key** | POS: الإعدادات › إدارة الفروع › مفتاح الربط (API) › «مفتاح API للموقع والفروع» (button «توليد مفتاح») | Website: each branch's **مفتاح API لنقطة البيع**, and for the master POS **مفتاح API لمستودع المنتجات الرئيسي** in Store settings › نظام نقاط البيع (POS) | `X-Api-Key: <key>` |
+| Website → POS (place order, shift id, can accept, product import) | **POS web API key** | POS: الإعدادات › إدارة الفروع › مفتاح الربط (API) › «مفتاح API للموقع والفروع» (button «توليد مفتاح») | Website: each branch's **مفتاح API لنقطة البيع**, and for the products source POS the key of the branch chosen as **فرع مصدر المنتجات** in Store settings › نظام نقاط البيع (POS) (legacy fallback: **مفتاح API لمستودع المنتجات**) | `X-Api-Key: <key>` |
 | POS → website (order status) | **Integration token** | Website: الطلبات › **رمز التكامل** (shown once; generating a new one revokes the old) | POS: الإعدادات › إدارة الفروع › مفتاح الربط (API) › «رمز التكامل من الموقع» | `Authorization: Bearer <token>` |
 
 The POS also needs the website address: POS setting **رابط الموقع** (الإعدادات العامة), for example `https://shop.example.com`. Every slave POS and the website must hold the same web API key as the master POS. On the POS, `WEB_API_KEY` in `.env` is only a fallback when the setting is empty.
@@ -20,7 +20,7 @@ The POS also needs the website address: POS setting **رابط الموقع** (�
 1. **POS:** generate the web API key («توليد مفتاح») and copy it.
 2. **Website:** activate the **POS integration** plugin in سوق الإضافات (it depends on order management, catalog, locations and store settings).
 3. **Website:** in التوصيل والمناطق › الفروع, set each branch's **الرابط** to that branch POS's public base URL (`https://pos-branch.example.com`) and paste the key into **مفتاح API لنقطة البيع**.
-4. **Website:** in إعدادات المتجر › نظام نقاط البيع (POS), set **رابط مستودع المنتجات الرئيسي** (master POS URL) and **مفتاح API لمستودع المنتجات الرئيسي**.
+4. **Website:** in إعدادات المتجر › نظام نقاط البيع (POS), choose **فرع مصدر المنتجات** (its link and POS key are used for the catalog). Legacy stores may still use **رابط مستودع المنتجات** and **مفتاح API لمستودع المنتجات**.
 5. **Website:** import products (الكتالوج والمنتجات › استيراد منتجات POS) or map existing products to POS items per branch. Unmapped items make deliveries fail.
 6. **Website:** الطلبات › **رمز التكامل** → generate, copy (shown once).
 7. **POS:** paste it into «رمز التكامل من الموقع» and set «رابط الموقع».
@@ -42,7 +42,7 @@ The POS repository owns the canonical POS API request/response contract: [POS we
 | `GET /api/can-accept-order` | `false` defers the delivery (counted as an attempt, not a failure) |
 | `GET /api/get-shift-id` | Stores `shift_id` on the order when not already set |
 | `POST /api/web-orders/place-order` | Retries via `SendOrderToPosJob` (`pos-database` queue, 5 tries, 3 s backoff, 60 s timeout); see responses below |
-| Master POS (`products_repo_link` + `products_repo_api_key`) | [`HttpPosMasterClient`](../../app/Plugins/PosIntegration/src/Services/POS/HttpPosMasterClient.php) fetches products and prices (5 s timeout) |
+| Products source branch (`products_source_branch_id`; else legacy `products_repo_link` + `products_repo_api_key`) | [`HttpPosMasterClient`](../../app/Plugins/PosIntegration/src/Services/POS/HttpPosMasterClient.php) fetches products and prices (5 s timeout) |
 
 [`OrderPOSPayloadBuilder`](../../app/Plugins/PosIntegration/src/Services/POS/OrderPOSPayloadBuilder.php) sends `order.idempotencyKey` (SHA-256 of tenant ID, order ID, and order number), Arabic customer address and item notes (`PosNoteLabel`, including variant names as «النوع»), weighted items in kg, and mapped add-ons/combo components. Delivery fees go in `order.service`.
 

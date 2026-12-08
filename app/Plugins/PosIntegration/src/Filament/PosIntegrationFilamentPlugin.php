@@ -6,6 +6,7 @@ namespace App\Plugins\PosIntegration\src\Filament;
 
 use App\Plugins\PosIntegration\src\Filament\RelationManagers\OrderDeliveryAttemptsRelationManager;
 use App\Plugins\PosIntegration\src\Filament\Widgets\PosFailedOrdersTable;
+use App\Plugins\PosIntegration\src\Filament\Widgets\PosLinkReviewsTable;
 use App\Plugins\PosIntegration\src\Filament\Widgets\UnmappedProductsTable;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
@@ -39,6 +40,7 @@ final class PosIntegrationFilamentPlugin implements Plugin
             ->widgets([
                 PosFailedOrdersTable::class,
                 UnmappedProductsTable::class,
+                PosLinkReviewsTable::class,
             ]);
     }
 

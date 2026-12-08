@@ -5,43 +5,47 @@ declare(strict_types=1);
 use App\Core\Plugins\Contracts\FormComponentContributor;
 use App\Core\Plugins\Services\PluginContributions;
 use App\Models\User;
-use App\Plugins\CatalogProducts\src\Models\Product;
+use App\Plugins\ComboPackages\src\Models\Package;
 use App\Plugins\LocationsDelivery\src\Models\Branch;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
+use App\Plugins\PosIntegration\src\Filament\Components\PosLinksGrid;
 use App\Plugins\PosIntegration\src\Filament\Contributors\PosPackageMappingFormContributor;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
-use Filament\Forms\Components\Repeater;
+use App\Plugins\PosIntegration\src\Models\PosLink;
+use App\Plugins\PosIntegration\src\Services\PosCatalogOptions;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Livewire\Component;
 
 beforeEach(function () {
-    $this->user = User::factory()->create(['is_admin' => true]);
-    $this->actingAs($this->user);
+    Cache::flush();
+    app(PosCatalogOptions::class)->flush();
+    Http::fake(['*' => Http::response([])]);
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
 });
 
-function createContributorRepeater(Product $record): Repeater
+function packageGrid(Package $record): PosLinksGrid
 {
     $livewire = new class extends Component implements HasSchemas
     {
         use InteractsWithSchemas;
 
-        public ?array $pos_line_mappings = [];
+        public ?array $data = [];
     };
 
-    $schema = Schema::make($livewire);
+    $schema = Schema::make($livewire)->statePath('data');
     $schema->record($record);
 
-    $contributor = new PosPackageMappingFormContributor();
-    $components = $contributor->components();
-    $section = $components[0];
+    $section = (new PosPackageMappingFormContributor())->components()[0];
     $section->container($schema);
 
-    /** @var Repeater $repeater */
-    $repeater = $section->getChildComponents()[0];
+    /** @var PosLinksGrid $grid */
+    $grid = $section->getChildComponents()[0];
 
-    return $repeater;
+    return $grid;
 }
 
 describe('PosPackageMappingFormContributor', function () {
@@ -55,104 +59,52 @@ describe('PosPackageMappingFormContributor', function () {
         expect($classes)->toContain(PosPackageMappingFormContributor::class);
     });
 
-    it('renders Section and Repeater structure with dehydrated false', function () {
-        $product = Product::factory()->create();
-        $repeater = createContributorRepeater($product);
+    it('renders the branch grid, not dehydrated', function () {
+        $grid = packageGrid(Package::factory()->create());
 
-        expect($repeater)->toBeInstanceOf(Repeater::class)
-            ->and($repeater->getName())->toBe('pos_line_mappings')
-            ->and($repeater->isDehydrated())->toBeFalse();
+        expect($grid)->toBeInstanceOf(PosLinksGrid::class)
+            ->and($grid->getStatePath(false))->toBe('pos_links')
+            ->and($grid->isDehydrated())->toBeFalse();
     });
 
-    it('hydrates existing rows for a record', function () {
-        $product = Product::factory()->create();
-        $branch = Branch::factory()->create();
+    it('hydrates the existing package links into their rows', function () {
+        $package = Package::factory()->create();
+        $branch = Branch::factory()->create(['is_active' => true]);
+        $repo = app(PosLinkRepository::class);
+        $repo->set(PosLinkType::Package, $package->id, $branch->id, 'POS-HYDRATE-1');
+        $repo->set(PosLinkType::Package, $package->id, null, 'POS-HYDRATE-ALL');
 
-        PosLineMapping::create([
-            'line_type' => 'package',
-            'line_reference_id' => $product->id,
-            'branch_id' => $branch->id,
-            'pos_item_id' => 'POS-HYDRATE-1',
+        $grid = packageGrid($package);
+        $grid->callAfterStateHydrated();
+
+        expect($grid->getRawState())->toBe([
+            'all' => 'POS-HYDRATE-ALL',
+            'branch_'.$branch->id => 'POS-HYDRATE-1',
         ]);
-        PosLineMapping::create([
-            'line_type' => 'package',
-            'line_reference_id' => $product->id,
-            'branch_id' => null,
-            'pos_item_id' => 'POS-HYDRATE-ALL',
+    });
+
+    it('saves the rows: creates, updates and deletes the package links only', function () {
+        $package = Package::factory()->create();
+        $other = Package::factory()->create();
+        $branch1 = Branch::factory()->create(['is_active' => true]);
+        $branch2 = Branch::factory()->create(['is_active' => true]);
+        $repo = app(PosLinkRepository::class);
+        $repo->set(PosLinkType::Package, $package->id, $branch1->id, 'POS-OLD');
+        $repo->set(PosLinkType::Package, $package->id, null, 'POS-OLD-ALL');
+        $repo->set(PosLinkType::Package, $other->id, null, 'UNTOUCHED');
+
+        $grid = packageGrid($package);
+        $grid->state([
+            'all' => 'POS-NEW-GLOBAL',
+            'branch_'.$branch1->id => null,
+            'branch_'.$branch2->id => 'POS-NEW-2',
         ]);
+        $grid->saveRelationships();
 
-        $repeater = createContributorRepeater($product);
-        $repeater->callAfterStateHydrated();
+        $rows = PosLink::where('linkable_type', 'package')->where('linkable_id', $package->id)->get();
 
-        $state = $repeater->getState();
-        expect($state)->toBeArray()
-            ->and($state)->toHaveCount(2)
-            ->and($state[0])->toBe([
-                'branch_id' => $branch->id,
-                'pos_item_id' => 'POS-HYDRATE-1',
-            ])
-            ->and($state[1])->toBe([
-                'branch_id' => null,
-                'pos_item_id' => 'POS-HYDRATE-ALL',
-            ]);
-    });
-
-    it('saves and replaces rows keyed by the record key', function () {
-        $product = Product::factory()->create();
-        $branch1 = Branch::factory()->create();
-        $branch2 = Branch::factory()->create();
-
-        // Old existing row that should be replaced
-        PosLineMapping::create([
-            'line_type' => 'package',
-            'line_reference_id' => $product->id,
-            'branch_id' => $branch1->id,
-            'pos_item_id' => 'POS-OLD',
-        ]);
-
-        $repeater = createContributorRepeater($product);
-        $newState = [
-            ['branch_id' => $branch2->id, 'pos_item_id' => 'POS-NEW-2'],
-            ['branch_id' => null, 'pos_item_id' => 'POS-NEW-GLOBAL'],
-        ];
-
-        $repeater->state($newState);
-        $repeater->saveRelationships();
-
-        $mappings = PosLineMapping::where('line_type', 'package')
-            ->where('line_reference_id', $product->id)
-            ->get();
-
-        expect($mappings)->toHaveCount(2)
-            ->and($mappings->pluck('pos_item_id')->toArray())->toEqualCanonicalizing(['POS-NEW-2', 'POS-NEW-GLOBAL']);
-    });
-
-    it('rejects duplicate branches', function () {
-        $product = Product::factory()->create();
-        $branch = Branch::factory()->create();
-
-        $repeater = createContributorRepeater($product);
-        $duplicateState = [
-            ['branch_id' => $branch->id, 'pos_item_id' => 'POS-1'],
-            ['branch_id' => $branch->id, 'pos_item_id' => 'POS-2'],
-        ];
-
-        $repeater->state($duplicateState);
-
-        expect(fn () => $repeater->saveRelationships())->toThrow(ValidationException::class);
-    });
-
-    it('rejects multiple null (all branches) entries as duplicate branches', function () {
-        $product = Product::factory()->create();
-
-        $repeater = createContributorRepeater($product);
-        $duplicateState = [
-            ['branch_id' => null, 'pos_item_id' => 'POS-ALL-1'],
-            ['branch_id' => null, 'pos_item_id' => 'POS-ALL-2'],
-        ];
-
-        $repeater->state($duplicateState);
-
-        expect(fn () => $repeater->saveRelationships())->toThrow(ValidationException::class);
+        expect($rows->mapWithKeys(fn (PosLink $l): array => [($l->branch_id ?? 'all') => $l->pos_item_id])->all())
+            ->toBe(['all' => 'POS-NEW-GLOBAL', $branch2->id => 'POS-NEW-2'])
+            ->and($repo->resolveRef(PosLinkType::Package, $other->id, null))->toBe('UNTOUCHED');
     });
 });

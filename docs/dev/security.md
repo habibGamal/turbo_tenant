@@ -33,7 +33,7 @@ This page summarizes the security controls currently implemented in Turbo Tenant
 
 - **Inbound order status (`POST /api/order-status`):** CSRF-exempt, authenticated by [`VerifyIntegrationToken`](../../app/Plugins/OrderManagement/src/Http/Middleware/VerifyIntegrationToken.php) (`Authorization: Bearer <token>`, `hash_equals`), throttled at `60/min`, restricted to forward-only transitions via [`OrderStatusTransitions`](../../app/Plugins/OrderManagement/src/Services/OrderStatusTransitions.php) (`409` otherwise), and logged in `order_status_events`.
 - **Outbound SSRF guard:** [`POSApiClient`](../../app/Plugins/PosIntegration/src/Services/POS/POSApiClient.php) checks every branch URL with [`PublicEndpointGuard`](../../app/Support/Network/PublicEndpointGuard.php), which enforces `http`/`https`, rejects userinfo, blocks `localhost` and private/loopback/link-local/reserved IPv4 and IPv6 ranges (including DNS resolution and IPv4-mapped IPv6), and disables redirects (`allow_redirects => false`) unless `NETWORK_ALLOW_PRIVATE_HOSTS=true`.
-- **Outbound credentials and TLS:** requests send `branch.pos_api_key` (or `products_repo_api_key`) in `X-Api-Key`. TLS peer verification is intentionally disabled (`verify => false`) on branch POS calls because branch servers use self-signed certificates.
+- **Outbound credentials and TLS:** requests send `branch.pos_api_key` (or, as the legacy fallback, `products_repo_api_key`) in `X-Api-Key`. TLS peer verification is intentionally disabled (`verify => false`) on branch POS calls because branch servers use self-signed certificates.
 
 ## Logging, error handling, and secrets
 

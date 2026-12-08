@@ -14,7 +14,7 @@ use App\Plugins\OrderManagement\src\Enums\OrderType;
 use App\Plugins\OrderManagement\src\Enums\PaymentMethod;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
+use Tests\Support\PosLinks;
 
 final class PosOrderFixture
 {
@@ -45,7 +45,7 @@ final class PosOrderFixture
         ]);
 
         $productA = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $productA->id,
             'variant_id' => null,
             'extra_option_item_id' => null,
@@ -54,7 +54,7 @@ final class PosOrderFixture
         ]);
 
         $productB = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $productB->id,
             'variant_id' => null,
             'extra_option_item_id' => null,

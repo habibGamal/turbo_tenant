@@ -74,7 +74,7 @@ Other admin tools:
    - the per-order total across lines, and the daily limit.
    Order items keep a snapshot of their components (`order_item_components`), including names, add-ons and notes.
 5. **Daily limit:** sold-today is counted on demand from today's package order lines, excluding cancelled and failed-payment orders. Two concurrent checkouts can both take the last unit, because there is no reservation or lock.
-6. **POS:** a package mapped in `pos_line_mappings` is sent as one POS product, with the components in the notes. Otherwise each component is sent as its own `posRefObj` entry, and add-ons follow the product `pos_item`/notes rules. See [POS integration](pos-integration.md).
+6. **POS:** a package with a `package` link in `pos_links` is sent as one POS product, with the components in the notes. Otherwise each component is sent as its own `posRefObj` entry, and add-ons follow the product `pos_item`/notes rules. See [POS integration](pos-integration.md).
 7. **Coupons:** product- and category-scoped coupons never apply to packages. A coupon can target packages (all or chosen) through [`PackageLineReferenceCatalog`](../../../app/Plugins/ComboPackages/src/Catalog/PackageLineReferenceCatalog.php). See [Coupons](coupons.md).
 8. **Protection:** [`PackageProductDeletionGuard`](../../../app/Plugins/ComboPackages/src/Guards/PackageProductDeletionGuard.php) blocks deleting products used in packages.
 9. **Cross-plugin admin UI:** POS adds its form section and table column through the core contracts `FormComponentContributor` and `TableColumnContributor`, without depending on this plugin. The POS column reads `package_groups` / `package_items` read-only.
@@ -86,7 +86,7 @@ Other admin tools:
 | This plugin | `packages` (incl. `allow_coupons`, `allowed_order_types`, `max_per_order`, `daily_limit`, soft deletes), `package_groups`, `package_items` (incl. `variant_mode`, `allow_extras`), `package_availabilities`, `package_branch` |
 | Cart | `cart_items.line_type` / `line_reference_id`, and `cart_item_components` |
 | Orders | `order_items.line_type` / `line_reference_id`, and `order_item_components` |
-| POS | `pos_line_mappings` |
+| POS | `pos_links` (`linkable_type = package`) |
 
 ## Configuration
 

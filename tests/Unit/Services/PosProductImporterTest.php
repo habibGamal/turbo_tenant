@@ -7,9 +7,10 @@ use App\Plugins\CatalogProducts\src\Contracts\ProductPriceUpdater;
 use App\Plugins\CatalogProducts\src\Models\Category;
 use App\Plugins\CatalogProducts\src\Models\Product;
 use App\Plugins\PosIntegration\src\DTOs\PosImportResult;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use App\Plugins\PosIntegration\src\Services\PosProductImporter;
+use Tests\Support\PosLinks;
 
 uses()->group('unit');
 
@@ -20,7 +21,8 @@ beforeEach(function () {
     $this->importer = new PosProductImporter(
         $this->client,
         $this->productImporter,
-        $this->productPriceUpdater
+        $this->productPriceUpdater,
+        app(PosLinkRepository::class)
     );
 });
 
@@ -61,7 +63,9 @@ describe('PosProductImporter importProducts', function () {
             'name' => 'Pizza',
         ]);
 
-        $this->assertDatabaseHas('product_pos_mappings', [
+        $this->assertDatabaseHas('pos_links', [
+            'linkable_type' => 'product',
+            'branch_id' => null,
             'pos_item_id' => 'PROD-001',
         ]);
     });
@@ -150,7 +154,7 @@ describe('PosProductImporter updateProductPrices', function () {
             'price_after_discount' => 90.0,
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'PROD-001',
         ]);

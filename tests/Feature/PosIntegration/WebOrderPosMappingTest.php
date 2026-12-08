@@ -18,21 +18,21 @@ use App\Plugins\OrderManagement\src\Enums\OrderType;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
 use App\Plugins\OrderManagement\src\Models\OrderItemExtra;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\OrderPOSPayloadBuilder;
 use App\Plugins\PosIntegration\src\Services\POS\POSCustomerDataFormatter;
+use Tests\Support\PosLinks;
 
 beforeEach(function () {
     $this->branch = Branch::factory()->create();
     $this->ginseng = ExtraOptionItem::factory()->create(['name' => 'Adding ginseng 1g', 'name_ar' => 'اضافة جينسينج 1جم', 'pos_mapping_type' => 'pos_item']);
-    ProductPosMapping::factory()->create(['extra_option_item_id' => $this->ginseng->id, 'pos_item_id' => 'GINSENG', 'branch_id' => $this->branch->id]);
+    PosLinks::create(['extra_option_item_id' => $this->ginseng->id, 'pos_item_id' => 'GINSENG', 'branch_id' => $this->branch->id]);
     $this->order = Order::factory()->create(['branch_id' => $this->branch->id, 'type' => OrderType::WEB_DELIVERY, 'shift_id' => 1]);
 });
 
 function mappedProduct(string $ref, Branch $branch): Product
 {
     $product = Product::factory()->create();
-    ProductPosMapping::factory()->create(['product_id' => $product->id, 'pos_item_id' => $ref, 'branch_id' => $branch->id]);
+    PosLinks::create(['product_id' => $product->id, 'pos_item_id' => $ref, 'branch_id' => $branch->id]);
 
     return $product;
 }
