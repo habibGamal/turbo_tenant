@@ -219,13 +219,27 @@ describe('PosLinkReviewsTable widget', function (): void {
 });
 
 describe('Filament form extenders', function (): void {
-    it('stamp the link type on rows the repeaters create', function (): void {
-        $productRepeater = collect(app(App\Plugins\PosIntegration\src\Filament\Extenders\PosProductFormExtender::class)->tabs()[0]->getDefaultChildComponents())
-            ->first(fn ($component): bool => $component instanceof Filament\Forms\Components\Repeater);
-        $extraRepeater = collect(app(App\Plugins\PosIntegration\src\Filament\Extenders\PosExtraOptionFormExtender::class)->itemComponents())
-            ->first(fn ($component): bool => $component instanceof Filament\Forms\Components\Repeater);
+    it('use the branch grid with the right link type', function (): void {
+        $grids = fn (array $components): array => collect($components)
+            ->flatMap(fn ($component) => $component instanceof App\Plugins\PosIntegration\src\Filament\Components\PosLinksGrid
+                ? [$component]
+                : collect($component->getDefaultChildComponents())->flatMap(fn ($child) => $child instanceof App\Plugins\PosIntegration\src\Filament\Components\PosLinksGrid ? [$child] : collect($child->getDefaultChildComponents())->filter(fn ($c) => $c instanceof App\Plugins\PosIntegration\src\Filament\Components\PosLinksGrid)->all())->all())
+            ->all();
 
-        expect($productRepeater->mutateRelationshipDataBeforeCreate(['pos_item_id' => 'X']))->toMatchArray(['linkable_type' => 'product', 'pos_item_id' => 'X'])
-            ->and($extraRepeater->mutateRelationshipDataBeforeCreate(['pos_item_id' => 'Y']))->toMatchArray(['linkable_type' => 'extra_item', 'pos_item_id' => 'Y']);
+        $type = function ($grid): string {
+            $property = new ReflectionProperty($grid, 'linkType');
+
+            return $property->getValue($grid)->value;
+        };
+
+        $product = $grids(app(App\Plugins\PosIntegration\src\Filament\Extenders\PosProductFormExtender::class)->tabs());
+        $variant = $grids(app(App\Plugins\PosIntegration\src\Filament\Extenders\PosProductVariantFormExtender::class)->components());
+        $extra = $grids(app(App\Plugins\PosIntegration\src\Filament\Extenders\PosExtraOptionFormExtender::class)->itemComponents());
+        $package = $grids(app(App\Plugins\PosIntegration\src\Filament\Contributors\PosPackageMappingFormContributor::class)->components());
+
+        expect($product)->toHaveCount(1)->and($type($product[0]))->toBe('product')
+            ->and($variant)->toHaveCount(1)->and($type($variant[0]))->toBe('variant')
+            ->and($extra)->toHaveCount(1)->and($type($extra[0]))->toBe('extra_item')
+            ->and($package)->toHaveCount(1)->and($type($package[0]))->toBe('package');
     });
 });

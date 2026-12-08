@@ -162,6 +162,7 @@ final class SettingsUxTest extends TestCase
             PaymentSettingKey::KASHIER_ALLOWED_METHODS->value,
             SettingKey::MAINTENANCE_MODE->value,
             PosSettingKey::PRODUCTS_REPO_LINK->value,
+            PosSettingKey::PRODUCTS_SOURCE_BRANCH_ID->value,
             SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES->value,
             SettingKey::WORK_TIMES->value,
             SettingKey::GOOGLE_CLIENT_ID->value,

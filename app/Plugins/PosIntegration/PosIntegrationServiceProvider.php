@@ -23,12 +23,27 @@ final class PosIntegrationServiceProvider extends ServiceProvider
         $this->app->singleton(PosIntegrationConfig::class, function ($app) {
             $settings = $app->make(SettingsRepository::class);
 
+            $masterRepoUrl = (string) $settings->get(src\Settings\PosSettingKey::PRODUCTS_REPO_LINK, '');
+            $masterApiKey = (string) $settings->get(src\Settings\PosSettingKey::PRODUCTS_REPO_API_KEY, '');
+
+            // The products source branch wins; its saved link and POS key replace the legacy settings.
+            $sourceBranchId = $settings->get(src\Settings\PosSettingKey::PRODUCTS_SOURCE_BRANCH_ID);
+            $sourceBranchId = is_numeric($sourceBranchId) ? (int) $sourceBranchId : null;
+            $sourceBranch = $sourceBranchId !== null ? \App\Plugins\LocationsDelivery\src\Models\Branch::query()->find($sourceBranchId) : null;
+            if ($sourceBranch !== null && mb_trim((string) $sourceBranch->link) !== '') {
+                $masterRepoUrl = (string) $sourceBranch->link;
+                $masterApiKey = (string) $sourceBranch->getAttribute('pos_api_key');
+            } else {
+                $sourceBranchId = null;
+            }
+
             return new PosIntegrationConfig(
-                masterRepoUrl: (string) $settings->get(src\Settings\PosSettingKey::PRODUCTS_REPO_LINK, ''),
-                masterApiKey: (string) $settings->get(src\Settings\PosSettingKey::PRODUCTS_REPO_API_KEY, ''),
+                masterRepoUrl: $masterRepoUrl,
+                masterApiKey: $masterApiKey,
                 autoAcceptOrders: (bool) $settings->get('pos-integration.auto_accept_orders', false),
                 timeoutSeconds: (int) $settings->get('pos-integration.timeout_seconds', 30),
-                enabled: (bool) $settings->get('pos-integration.enabled', true)
+                enabled: (bool) $settings->get('pos-integration.enabled', true),
+                sourceBranchId: $sourceBranchId
             );
         });
 
@@ -71,6 +86,7 @@ final class PosIntegrationServiceProvider extends ServiceProvider
             src\Services\PosCatalogDiff::class,
             src\Services\PosCatalogDiff::class
         );
+        $this->app->singleton(src\Services\PosCatalogOptions::class);
         $this->app->singleton(
             src\Services\PosProductImporter::class,
             src\Services\PosProductImporter::class
@@ -79,6 +95,9 @@ final class PosIntegrationServiceProvider extends ServiceProvider
         // Catalog form extenders
         $this->app->singleton(src\Filament\Extenders\PosProductFormExtender::class);
         $this->app->tag([src\Filament\Extenders\PosProductFormExtender::class], 'catalog.product.form');
+
+        $this->app->singleton(src\Filament\Extenders\PosProductVariantFormExtender::class);
+        $this->app->tag([src\Filament\Extenders\PosProductVariantFormExtender::class], 'catalog.product-variant.form');
 
         $this->app->singleton(src\Filament\Extenders\PosExtraOptionFormExtender::class);
         $this->app->tag([src\Filament\Extenders\PosExtraOptionFormExtender::class], 'catalog.extra-option.form');
@@ -118,8 +137,8 @@ final class PosIntegrationServiceProvider extends ServiceProvider
         });
 
         // Links to a product / variant / add-on item are rows of pos_links with the matching
-        // linkable_type. The Repeater forms save through these relations, so the type is part
-        // of the relation (see the extenders' mutateRelationshipDataBeforeCreateUsing).
+        // linkable_type. The forms save through PosLinkRepository (PosLinksGrid); these
+        // relations are for reading and counting.
         \App\Plugins\CatalogProducts\src\Models\Product::resolveRelationUsing('posMappings', function ($product) {
             return $product->hasMany(src\Models\PosLink::class, 'linkable_id')
                 ->where('linkable_type', src\Enums\PosLinkType::Product->value);
