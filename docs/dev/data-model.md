@@ -175,6 +175,7 @@ stateDiagram-v2
   processing --> cancelled
   processing --> completed : takeaway only
   out_for_delivery --> completed
+  out_for_delivery --> cancelled
   completed --> returned : POS full return
   completed --> [*]
   returned --> [*]

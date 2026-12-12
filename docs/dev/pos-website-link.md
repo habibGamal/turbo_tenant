@@ -69,6 +69,7 @@ stateDiagram-v2
   processing --> cancelled
   processing --> completed : takeaway only
   out_for_delivery --> completed
+  out_for_delivery --> cancelled
 ```
 
 Any other transition returns `409` with `from_status` / `to_status` (`401` on missing/invalid token, `404` if order not found, `422` on invalid body). `processing → completed` is allowed only for `web_takeaway` orders.
