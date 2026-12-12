@@ -178,20 +178,12 @@ final class OrderStatusIntegrationSecurityTest extends TestCase
         $this->assertSame(OrderStatus::CANCELLED, $order2->fresh()->status);
     }
 
-    public function test_it_rejects_cancelling_from_out_for_delivery_or_delivered(): void
+    public function test_it_rejects_cancelling_a_delivered_order(): void
     {
         $token = 'valid-tenant-secret-token-999';
         $this->settingService->set(OrderManagementSettings::INTEGRATION_TOKEN_KEY, $token);
 
-        $order = Order::factory()->create(['status' => OrderStatus::OUT_FOR_DELIVERY]);
-        $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson('/api/order-status', [
-                'orderNumber' => $order->order_number,
-                'status' => 'cancelled',
-            ]);
-        $response->assertStatus(409);
-        $this->assertSame(OrderStatus::OUT_FOR_DELIVERY, $order->fresh()->status);
-
+        // Out for delivery may be cancelled (customer refused it); see OutForDeliveryCancelTest.
         $completedOrder = Order::factory()->create(['status' => OrderStatus::DELIVERED]);
         $responseCompleted = $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson('/api/order-status', [
