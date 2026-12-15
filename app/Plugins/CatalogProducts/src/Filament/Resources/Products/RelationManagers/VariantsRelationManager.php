@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Plugins\CatalogProducts\src\Filament\Resources\Products\RelationManagers;
 
 use App\Core\Contracts\SettingsRepository;
+use App\Core\Plugins\Services\PluginContributions;
+use App\Plugins\CatalogProducts\src\Contracts\ProductVariantFormExtender;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -34,29 +36,40 @@ final class VariantsRelationManager extends RelationManager
 
     public function form(Schema $schema): Schema
     {
-        return $schema
-            ->components([
-                TextInput::make('name')
-                    ->label('الاسم')
-                    ->required()
-                    ->maxLength(255),
-                TextInput::make('name_ar')
-                    ->label('الاسم بالعربية')
-                    ->maxLength(255),
-                TextInput::make('price')
-                    ->label('السعر')
-                    ->numeric()
-                    ->prefix(fn () => app()->bound(SettingsRepository::class) ? app(SettingsRepository::class)->get('currency', 'EGP') : 'EGP')
-                    ->maxValue(99999.99)
-                    ->helperText('اتركه فارغاً لاستخدام السعر الأساسي للمنتج'),
-                Toggle::make('is_available')
-                    ->label('متاح للطلب')
-                    ->default(true),
-                TextInput::make('sort_order')
-                    ->numeric()
-                    ->default(0)
-                    ->label('ترتيب العرض'),
-            ]);
+        $components = [
+            TextInput::make('name')
+                ->label('الاسم')
+                ->required()
+                ->maxLength(255),
+            TextInput::make('name_ar')
+                ->label('الاسم بالعربية')
+                ->maxLength(255),
+            TextInput::make('price')
+                ->label('السعر')
+                ->numeric()
+                ->prefix(fn () => app()->bound(SettingsRepository::class) ? app(SettingsRepository::class)->get('currency', 'EGP') : 'EGP')
+                ->maxValue(99999.99)
+                ->helperText('اتركه فارغاً لاستخدام السعر الأساسي للمنتج'),
+            Toggle::make('is_available')
+                ->label('متاح للطلب')
+                ->default(true),
+            TextInput::make('sort_order')
+                ->numeric()
+                ->default(0)
+                ->label('ترتيب العرض'),
+        ];
+
+        /** @var PluginContributions $pluginContributions */
+        $pluginContributions = app(PluginContributions::class);
+        foreach ($pluginContributions->active('catalog.product-variant.form') as $extender) {
+            if ($extender instanceof ProductVariantFormExtender) {
+                foreach ($extender->components() as $component) {
+                    $components[] = $component;
+                }
+            }
+        }
+
+        return $schema->components($components);
     }
 
     public function table(Table $table): Table

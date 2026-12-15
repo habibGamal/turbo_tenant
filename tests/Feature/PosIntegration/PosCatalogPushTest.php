@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Plugins\CatalogProducts\src\Models\Product;
 use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\OrderManagement\src\Support\OrderManagementSettings;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\StoreSettings\src\Services\SettingService;
+use Tests\Support\PosLinks;
 
 beforeEach(function (): void {
     app(SettingService::class)->set(OrderManagementSettings::INTEGRATION_TOKEN_KEY, 'pos-token');
@@ -22,9 +22,9 @@ it('updates the base price and on/off of every website product linked to the POS
     $b = Product::factory()->create(['base_price' => 100, 'price_after_discount' => 100, 'is_active' => true]);
     $other = Product::factory()->create(['base_price' => 100, 'price_after_discount' => 100, 'is_active' => true]);
     $branch = Branch::factory()->create();
-    ProductPosMapping::factory()->create(['product_id' => $a->id, 'branch_id' => null, 'pos_item_id' => 'ESP']);
-    ProductPosMapping::factory()->create(['product_id' => $b->id, 'branch_id' => $branch->id, 'pos_item_id' => 'ESP']);
-    ProductPosMapping::factory()->create(['product_id' => $other->id, 'branch_id' => null, 'pos_item_id' => 'LAT']);
+    PosLinks::create(['product_id' => $a->id, 'branch_id' => null, 'pos_item_id' => 'ESP']);
+    PosLinks::create(['product_id' => $b->id, 'branch_id' => $branch->id, 'pos_item_id' => 'ESP']);
+    PosLinks::create(['product_id' => $other->id, 'branch_id' => null, 'pos_item_id' => 'LAT']);
 
     pushCatalog([['productRef' => 'ESP', 'price' => 120, 'isActive' => false], ['productRef' => 'NOPE', 'price' => 5]])
         ->assertOk()
@@ -42,7 +42,7 @@ it('updates the base price and on/off of every website product linked to the POS
 
 it('keeps a discount set on the website when the base price changes', function (): void {
     $product = Product::factory()->create(['base_price' => 100, 'price_after_discount' => 80, 'is_active' => true]);
-    ProductPosMapping::factory()->create(['product_id' => $product->id, 'branch_id' => null, 'pos_item_id' => 'ESP']);
+    PosLinks::create(['product_id' => $product->id, 'branch_id' => null, 'pos_item_id' => 'ESP']);
 
     pushCatalog([['productRef' => 'ESP', 'price' => 110]])->assertOk()->assertJsonPath('updated', 1);
 

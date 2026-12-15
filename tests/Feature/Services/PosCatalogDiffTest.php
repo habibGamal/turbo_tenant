@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use App\Plugins\CatalogProducts\src\Models\Product;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\PosCatalogDiff;
 use App\Plugins\PosIntegration\src\Settings\PosSettingKey;
 use App\Plugins\StoreSettings\src\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\PosLinks;
 
 uses(RefreshDatabase::class);
 
@@ -32,7 +32,7 @@ describe('PosCatalogDiff Feature', function () {
                 'price_after_discount' => 90.0,
             ]);
 
-            ProductPosMapping::factory()->create([
+            PosLinks::create([
                 'product_id' => $product->id,
                 'pos_item_id' => "PROD-{$i}",
             ]);
@@ -60,7 +60,7 @@ describe('PosCatalogDiff Feature', function () {
         DB::disableQueryLog();
 
         expect($changes)->toHaveCount(10)
-            // Exactly 2 database queries: 1 for ProductPosMapping whereIn and 1 for Product eager load
+            // Exactly 2 database queries: 1 for the pos_links lookup and 1 for Product eager load
             ->and($queryCount)->toBeLessThanOrEqual(2);
     });
 });

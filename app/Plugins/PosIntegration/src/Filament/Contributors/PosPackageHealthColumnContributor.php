@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Plugins\PosIntegration\src\Filament\Contributors;
 
 use App\Core\Plugins\Contracts\TableColumnContributor;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Model;
@@ -25,9 +27,9 @@ use Throwable;
  * on the first state evaluation candidate package IDs are gathered (from the active
  * Filament table records or, in headless tests, from the packages table) and all POS
  * health statuses are computed in a fixed number of queries (O(1)):
- * 1) Query pos_line_mappings for package-level mappings.
+ * 1) Query pos_links for package-level links.
  * 2) Query package_groups, package_items, and products for packages requiring component checks.
- * 3) Query product_pos_mappings for distinct component product IDs.
+ * 3) Query pos_links for distinct component product IDs.
  * Results are stored in a static per-request array keyed by package ID.
  */
 final class PosPackageHealthColumnContributor implements TableColumnContributor
@@ -190,17 +192,9 @@ final class PosPackageHealthColumnContributor implements TableColumnContributor
             return;
         }
 
-        // 1. Package-level mappings: check pos_line_mappings for line_type 'package'
-        $packageLevelMappedIds = [];
-        if (Schema::hasTable('pos_line_mappings')) {
-            $packageLevelMappedIds = DB::table('pos_line_mappings')
-                ->where('line_type', 'package')
-                ->whereIn('line_reference_id', $unloadedIds)
-                ->pluck('line_reference_id')
-                ->map(fn ($id) => (int) $id)
-                ->flip()
-                ->all();
-        }
+        // 1. Package-level links
+        $links = app(PosLinkRepository::class);
+        $packageLevelMappedIds = $links->linkedIds(PosLinkType::Package, $unloadedIds);
 
         $packagesNeedingComponents = array_values(array_filter(
             $unloadedIds,
@@ -238,13 +232,8 @@ final class PosPackageHealthColumnContributor implements TableColumnContributor
                 ->values()
                 ->all();
 
-            if (! empty($allProductIds) && Schema::hasTable('product_pos_mappings')) {
-                $mappedProductIds = DB::table('product_pos_mappings')
-                    ->whereIn('product_id', $allProductIds)
-                    ->pluck('product_id')
-                    ->map(fn ($id) => (int) $id)
-                    ->flip()
-                    ->all();
+            if (! empty($allProductIds)) {
+                $mappedProductIds = $links->linkedIds(PosLinkType::Product, $allProductIds);
             }
         }
 

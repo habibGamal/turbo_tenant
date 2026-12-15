@@ -59,7 +59,7 @@ final class SyncPOSPrices extends Page implements HasForms, HasTable
     {
         return $table
             ->heading('المنتجات ذات الأسعار المختلفة')
-            ->description('المنتجات التي تختلف أسعارها عن الأسعار في نقطة البيع الرئيسية')
+            ->description('المنتجات التي تختلف أسعارها عن الأسعار في فرع مصدر المنتجات')
             ->records(function (): array {
                 try {
                     $productsWithChanges = $this->priceChanges();
@@ -158,7 +158,7 @@ final class SyncPOSPrices extends Page implements HasForms, HasTable
                     }),
             ])
             ->emptyStateHeading('لا توجد اختلافات في الأسعار')
-            ->emptyStateDescription('جميع أسعار المنتجات متزامنة مع نقطة البيع الرئيسية')
+            ->emptyStateDescription('جميع أسعار المنتجات متزامنة مع فرع مصدر المنتجات')
             ->emptyStateIcon('heroicon-o-check-circle')
             ->paginated([10, 25, 50, 100]);
     }

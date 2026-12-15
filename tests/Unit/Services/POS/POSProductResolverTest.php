@@ -10,11 +10,11 @@ use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderItem;
 use App\Plugins\OrderManagement\src\Models\OrderItemExtra;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\POSProductResolver;
+use Tests\Support\PosLinks;
 
 beforeEach(function () {
-    $this->resolver = new POSProductResolver();
+    $this->resolver = app(POSProductResolver::class);
 });
 
 describe('POSProductResolver', function () {
@@ -35,7 +35,7 @@ describe('POSProductResolver', function () {
     it('resolves simple 1-to-1 product mapping with posRefObj conforming to API doc', function () {
         $branch = Branch::factory()->create();
         $product = Product::factory()->create();
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'BURGER-SINGLE',
             'branch_id' => $branch->id,
@@ -67,14 +67,14 @@ describe('POSProductResolver', function () {
         $product = Product::factory()->create();
         $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'variant_id' => null,
             'pos_item_id' => 'BASE-PRODUCT',
             'branch_id' => $branch->id,
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'variant_id' => $variant->id,
             'pos_item_id' => 'VARIANT-PRODUCT',
@@ -109,7 +109,7 @@ describe('POSProductResolver', function () {
 
         // Common setup: the variant is mapped to the same POS product as the base item.
         foreach ([null, $variant->id] as $variantId) {
-            ProductPosMapping::factory()->create([
+            PosLinks::create([
                 'product_id' => $product->id,
                 'variant_id' => $variantId,
                 'pos_item_id' => 'KOFE-SPICED',
@@ -140,7 +140,7 @@ describe('POSProductResolver', function () {
             'name' => 'Large Size',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'variant_id' => null,
             'pos_item_id' => 'BASE-PRODUCT',
@@ -166,13 +166,13 @@ describe('POSProductResolver', function () {
         $product = Product::factory()->create();
         $extraItem = ExtraOptionItem::factory()->create(['name' => 'Extra Cheese']);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'MAIN-BURGER',
             'branch_id' => $branch->id,
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'extra_option_item_id' => $extraItem->id,
             'pos_item_id' => 'EXTRA-CHEESE',
             'branch_id' => $branch->id,
@@ -215,13 +215,13 @@ describe('POSProductResolver', function () {
             'label' => '500g',
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'STEAK-MEAT',
             'branch_id' => $branch->id,
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'extra_option_item_id' => $extraItem->id,
             'pos_item_id' => 'EXTRA-SAUCE',
             'branch_id' => $branch->id,
@@ -257,7 +257,7 @@ describe('POSProductResolver', function () {
         $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
 
         // Only create mapping for variant, no base product mapping
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'variant_id' => $variant->id,
             'pos_item_id' => 'VARIANT-ONLY-REF',
@@ -283,7 +283,7 @@ describe('POSProductResolver', function () {
         $product = Product::factory()->create();
 
         // Global fallback mapping (branch_id = null)
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'variant_id' => null,
             'pos_item_id' => 'GLOBAL-REF',
@@ -291,7 +291,7 @@ describe('POSProductResolver', function () {
         ]);
 
         // Branch-specific mapping
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'variant_id' => null,
             'pos_item_id' => 'BRANCH-REF',
@@ -315,7 +315,7 @@ describe('POSProductResolver', function () {
         $branch = Branch::factory()->create();
         $product = Product::factory()->create();
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'MAIN-BURGER',
             'branch_id' => $branch->id,
@@ -344,25 +344,9 @@ describe('POSProductResolver', function () {
             ->and($result['notes'])->toBe('json::'.json_encode(['اضافات' => 'بهارات خاصة (x1)'], JSON_UNESCAPED_UNICODE));
     });
 
-    it('returns a clone carrying preloaded mappings without mutating original instance', function () {
+    it('returns a clone carrying the order links without mutating the original instance', function () {
         $branch = Branch::factory()->create();
         $product = Product::factory()->create();
-
-        $mapping = ProductPosMapping::factory()->make([
-            'product_id' => $product->id,
-            'pos_item_id' => 'PRELOADED-REF',
-            'branch_id' => $branch->id,
-        ]);
-
-        $mappings = collect([$mapping]);
-
-        $clonedResolver = $this->resolver->withMappings($mappings);
-
-        expect($clonedResolver)->not->toBe($this->resolver)
-            ->and($clonedResolver)->toBeInstanceOf(POSProductResolver::class);
-
-        expect(method_exists($this->resolver, 'setMappings'))->toBeFalse()
-            ->and(method_exists($this->resolver, 'getMappings'))->toBeFalse();
 
         $order = Order::factory()->create(['branch_id' => $branch->id]);
         $item = OrderItem::factory()->create([
@@ -372,56 +356,59 @@ describe('POSProductResolver', function () {
             'quantity' => 1,
         ]);
 
-        // Resolving with cloned resolver uses preloaded mappings (in-memory mapping)
-        $result = $clonedResolver->resolveOrderItem($item, $branch->id);
+        $original = $this->resolver;
+        $loaded = $original->withLinksForOrder($order->fresh());
 
-        expect($result)->not->toBeNull()
-            ->and($result['posRefObj'][0]['productRef'])->toBe('PRELOADED-REF');
+        expect($loaded)->not->toBe($original)
+            ->and($loaded)->toBeInstanceOf(POSProductResolver::class);
 
-        // Resolving with original resolver does not have preloaded mappings and finds nothing in DB
-        $originalResult = $this->resolver->resolveOrderItem($item, $branch->id);
-        expect($originalResult)->toBeNull();
+        // The link is created after the preload: only the preloaded clone does not see it.
+        PosLinks::create(['product_id' => $product->id, 'pos_item_id' => 'LATE-REF', 'branch_id' => $branch->id]);
+
+        expect($loaded->resolveOrderItem($item, $branch->id))->toBeNull()
+            ->and($original->resolveOrderItem($item, $branch->id)['posRefObj'][0]['productRef'])->toBe('LATE-REF');
     });
 
-    it('respects the branch filter when both productIds and extraOptionItemIds are present', function () {
-        $branch1 = Branch::factory()->create();
-        $branch2 = Branch::factory()->create();
+    it('sends an add-on mapped once with the same ref on any product', function () {
+        $branch = Branch::factory()->create();
+        $extra = ExtraOptionItem::factory()->create(['pos_mapping_type' => 'pos_item']);
+        PosLinks::create(['extra_option_item_id' => $extra->id, 'pos_item_id' => 'EXTRA-REF', 'branch_id' => $branch->id]);
 
-        $product1 = Product::factory()->create();
-        $extraOptionItem1 = ExtraOptionItem::factory()->create();
+        $refs = [];
+        foreach ([Product::factory()->create(), Product::factory()->create()] as $product) {
+            PosLinks::create(['product_id' => $product->id, 'pos_item_id' => 'PROD-'.$product->id, 'branch_id' => $branch->id]);
+            $order = Order::factory()->create(['branch_id' => $branch->id]);
+            $item = OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 1]);
+            $itemExtra = OrderItemExtra::factory()->create([
+                'order_item_id' => $item->id,
+                'extra_option_item_id' => $extra->id,
+                'quantity' => 1,
+            ]);
+            $item->setRelation('extras', collect([$itemExtra]));
 
-        // Branch 1 mapping for product 1
-        ProductPosMapping::factory()->create([
-            'product_id' => $product1->id,
-            'extra_option_item_id' => null,
-            'pos_item_id' => 'BRANCH1-PROD',
-            'branch_id' => $branch1->id,
-        ]);
+            $refs[] = $this->resolver->resolveExtraLines($item, $branch->id)[0]['posRefObj'][0]['productRef'];
+        }
 
-        // Branch 2 mapping for extra option item 1
-        ProductPosMapping::factory()->create([
-            'product_id' => null,
-            'extra_option_item_id' => $extraOptionItem1->id,
-            'pos_item_id' => 'BRANCH2-EXTRA',
-            'branch_id' => $branch2->id,
-        ]);
+        expect($refs)->toBe(['EXTRA-REF', 'EXTRA-REF']);
+    });
 
-        $order = Order::factory()->create(['branch_id' => $branch1->id]);
-        $item = OrderItem::factory()->create([
-            'order_id' => $order->id,
-            'product_id' => $product1->id,
-            'quantity' => 1,
-        ]);
-        $itemExtra = OrderItemExtra::factory()->create([
-            'order_item_id' => $item->id,
-            'extra_option_item_id' => $extraOptionItem1->id,
-            'quantity' => 1,
-        ]);
-        $item->setRelation('extras', collect([$itemExtra]));
+    it('uses the variant link, then the product link, and the product link only when the variant has none', function () {
+        $branch = Branch::factory()->create();
+        $product = Product::factory()->create();
+        $withLink = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $without = ProductVariant::factory()->create(['product_id' => $product->id]);
+        PosLinks::create(['product_id' => $product->id, 'pos_item_id' => 'PRODUCT-GENERAL']);
+        PosLinks::create(['variant_id' => $withLink->id, 'pos_item_id' => 'VARIANT-GENERAL']);
+        PosLinks::create(['variant_id' => $withLink->id, 'pos_item_id' => 'VARIANT-BRANCH', 'branch_id' => $branch->id]);
 
-        $mappings = $this->resolver->loadMappingsForItems([$item], $branch1->id);
+        $order = Order::factory()->create(['branch_id' => $branch->id]);
+        $resolve = fn (ProductVariant $variant, ?int $branchId) => $this->resolver->resolveOrderItem(
+            OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1]),
+            $branchId
+        )['posRefObj'][0]['productRef'];
 
-        expect($mappings->pluck('pos_item_id')->toArray())->toBe(['BRANCH1-PROD'])
-            ->and($mappings->pluck('pos_item_id')->toArray())->not->toContain('BRANCH2-EXTRA');
+        expect($resolve($withLink, $branch->id))->toBe('VARIANT-BRANCH')
+            ->and($resolve($withLink, null))->toBe('VARIANT-GENERAL')
+            ->and($resolve($without, $branch->id))->toBe('PRODUCT-GENERAL');
     });
 });

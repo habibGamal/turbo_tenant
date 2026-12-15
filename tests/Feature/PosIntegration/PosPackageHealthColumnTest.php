@@ -7,8 +7,6 @@ use App\Core\Plugins\Services\PluginContributions;
 use App\Models\User;
 use App\Plugins\CatalogProducts\src\Models\Product;
 use App\Plugins\PosIntegration\src\Filament\Contributors\PosPackageHealthColumnContributor;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -17,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
+use Tests\Support\PosLinks;
 
 beforeEach(function () {
     $this->user = User::factory()->create(['is_admin' => true]);
@@ -127,7 +126,7 @@ describe('PosPackageHealthColumnContributor', function () {
         $product = Product::factory()->create(['name' => 'Some Burger']);
         createTestPackageItem($groupId, $product->id);
 
-        PosLineMapping::create([
+        PosLinks::createLine([
             'line_type' => 'package',
             'line_reference_id' => $packageId,
             'branch_id' => null,
@@ -156,14 +155,14 @@ describe('PosPackageHealthColumnContributor', function () {
         createTestPackageItem($groupId, $prod1->id);
         createTestPackageItem($groupId, $prod2->id);
 
-        ProductPosMapping::create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'variant_id' => null,
             'extra_option_item_id' => null,
             'branch_id' => null,
             'pos_item_id' => 'POS-PROD-1',
         ]);
-        ProductPosMapping::create([
+        PosLinks::create([
             'product_id' => $prod2->id,
             'variant_id' => null,
             'extra_option_item_id' => null,
@@ -193,7 +192,7 @@ describe('PosPackageHealthColumnContributor', function () {
         createTestPackageItem($groupId, $mappedProd->id);
         createTestPackageItem($groupId, $unmappedProd->id);
 
-        ProductPosMapping::create([
+        PosLinks::create([
             'product_id' => $mappedProd->id,
             'variant_id' => null,
             'extra_option_item_id' => null,
@@ -249,7 +248,7 @@ describe('PosPackageHealthColumnContributor', function () {
             createTestPackageItem($groupId, $prod->id);
 
             if ($i % 2 === 0) {
-                ProductPosMapping::create([
+                PosLinks::create([
                     'product_id' => $prod->id,
                     'variant_id' => null,
                     'extra_option_item_id' => null,
@@ -307,7 +306,7 @@ describe('PosPackageHealthColumnContributor', function () {
         $prod1 = Product::factory()->create(['name' => 'Table Harness Product']);
         createTestPackageItem($group1, $prod1->id);
 
-        ProductPosMapping::create([
+        PosLinks::create([
             'product_id' => $prod1->id,
             'pos_item_id' => 'HARNESS-POS-1',
         ]);

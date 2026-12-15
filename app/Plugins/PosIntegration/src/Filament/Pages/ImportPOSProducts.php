@@ -47,7 +47,7 @@ final class ImportPOSProducts extends Page implements HasForms, HasTable
     {
         return $table
             ->heading('المنتجات المتاحة للاستيراد')
-            ->description('اختر المنتجات التي تريد استيرادها من نقطة البيع الرئيسية')
+            ->description('اختر المنتجات التي تريد استيرادها من فرع مصدر المنتجات')
             ->records(function (array $filters): array {
                 try {
                     $diff = app(PosCatalogDiff::class);

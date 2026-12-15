@@ -7,9 +7,10 @@ namespace App\Plugins\PosIntegration\src\Services;
 use App\Plugins\CatalogProducts\src\Contracts\ImportedProduct;
 use App\Plugins\CatalogProducts\src\Contracts\ProductImporter;
 use App\Plugins\CatalogProducts\src\Contracts\ProductPriceUpdater;
+use App\Plugins\CatalogProducts\src\Models\Product;
 use App\Plugins\PosIntegration\src\DTOs\PosImportResult;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Exceptions\PosMasterUnavailable;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,6 +22,7 @@ final class PosProductImporter
         private readonly PosMasterClient $client,
         private readonly ProductImporter $productImporter,
         private readonly ProductPriceUpdater $productPriceUpdater,
+        private readonly PosLinkRepository $links,
     ) {}
 
     /**
@@ -53,14 +55,12 @@ final class PosProductImporter
                         image: null,
                     ));
 
-                    ProductPosMapping::query()->updateOrCreate([
-                        'product_id' => $product->id,
-                        'variant_id' => null,
-                        'extra_option_item_id' => null,
-                        'branch_id' => null,
-                    ], [
-                        'pos_item_id' => $masterProduct['productRef'] ?? $masterProduct['posRef'],
-                    ]);
+                    $this->links->set(
+                        PosLinkType::Product,
+                        (int) $product->id,
+                        null,
+                        (string) ($masterProduct['productRef'] ?? $masterProduct['posRef'])
+                    );
                 });
 
                 $imported++;
@@ -97,22 +97,20 @@ final class PosProductImporter
             try {
                 $posRef = $masterProduct['productRef'] ?? $masterProduct['posRef'];
 
-                $mapping = ProductPosMapping::query()
-                    ->where('pos_item_id', $posRef)
-                    ->first();
+                $productId = $this->links->idsForRef(PosLinkType::Product, (string) $posRef)[0] ?? null;
 
-                if (! $mapping) {
+                if ($productId === null) {
                     $failed++;
                     $errors[] = "Product with POS ref {$posRef} not found locally";
 
                     continue;
                 }
 
-                $product = $mapping->product;
+                $product = Product::query()->find($productId);
 
                 if (! $product) {
                     $failed++;
-                    $errors[] = "Product mapping exists but product not found for POS ref {$posRef}";
+                    $errors[] = "Product link exists but product not found for POS ref {$posRef}";
 
                     continue;
                 }

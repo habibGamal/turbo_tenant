@@ -5,12 +5,13 @@ declare(strict_types=1);
 use App\Plugins\CatalogProducts\src\Models\Product;
 use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\OrderManagement\src\Models\Order;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
+use App\Plugins\PosIntegration\src\Models\PosLink;
+use Tests\Support\PosLinks;
 
 function mapToPos(Product $product, ?int $variantId = null, ?int $branchId = null): void
 {
-    ProductPosMapping::query()->create([
-        'product_id' => $product->id,
+    PosLinks::create([
+        'product_id' => $variantId === null ? $product->id : null,
         'variant_id' => $variantId,
         'branch_id' => $branchId,
         'pos_item_id' => 'POS-'.$product->id,
@@ -47,7 +48,7 @@ it('refuses checkout when a product lost its POS link after it was added to the 
     $branch = Branch::factory()->create();
 
     $this->postJson(route('api.cart.store'), ['product_id' => $product->id, 'quantity' => '1'])->assertSuccessful();
-    ProductPosMapping::query()->where('product_id', $product->id)->delete();
+    PosLink::query()->where('linkable_type', 'product')->where('linkable_id', $product->id)->delete();
 
     $response = $this->postJson(route('api.orders.place'), [
         'branch_id' => $branch->id,

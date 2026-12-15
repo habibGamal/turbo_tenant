@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Plugins\CatalogProducts\src\Models\Product;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
+use App\Plugins\PosIntegration\src\Models\PosLink;
 use App\Plugins\PosIntegration\src\Services\PosProductImporter;
 use App\Plugins\PosIntegration\src\Settings\PosSettingKey;
 use App\Plugins\StoreSettings\src\Models\Setting;
@@ -40,7 +40,7 @@ describe('PosProductImporter Feature', function () {
             ], 200),
         ]);
 
-        ProductPosMapping::saving(function ($mapping) {
+        PosLink::saving(function ($mapping) {
             if ($mapping->pos_item_id === 'FAIL-REF-999') {
                 throw new RuntimeException('Simulated database write failure for mapping');
             }
@@ -54,7 +54,7 @@ describe('PosProductImporter Feature', function () {
 
         // Crucial check: the product imported by ProductImporter inside the transaction was rolled back
         expect(Product::query()->where('name', 'Rollback Pizza')->exists())->toBeFalse()
-            ->and(ProductPosMapping::query()->where('pos_item_id', 'FAIL-REF-999')->exists())->toBeFalse();
+            ->and(PosLink::query()->where('pos_item_id', 'FAIL-REF-999')->exists())->toBeFalse();
     });
 
     it('successfully imports and persists product and mapping inside transaction', function () {
@@ -81,6 +81,6 @@ describe('PosProductImporter Feature', function () {
             ->and($result->failedCount)->toBe(0);
 
         expect(Product::query()->where('name', 'Success Burger')->exists())->toBeTrue()
-            ->and(ProductPosMapping::query()->where('pos_item_id', 'SUCCESS-REF-100')->exists())->toBeTrue();
+            ->and(PosLink::query()->where('pos_item_id', 'SUCCESS-REF-100')->exists())->toBeTrue();
     });
 });

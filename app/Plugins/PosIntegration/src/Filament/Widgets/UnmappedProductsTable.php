@@ -6,9 +6,10 @@ namespace App\Plugins\PosIntegration\src\Filament\Widgets;
 
 use App\Plugins\CatalogProducts\src\Filament\Resources\Products\ProductResource;
 use App\Plugins\CatalogProducts\src\Models\Product;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Filament\Actions\OrderDeliveryActions;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\PosLinkChecker;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -58,11 +59,10 @@ final class UnmappedProductsTable extends BaseWidget
      */
     private static function unmappedQuery(): Builder
     {
-        return Product::query()
-            ->where('is_active', true)
-            ->whereNotExists(fn ($q) => $q->selectRaw('1')
-                ->from((new ProductPosMapping())->getTable())
-                ->whereColumn('product_pos_mappings.product_id', 'products.id')
-                ->whereNull('product_pos_mappings.extra_option_item_id'));
+        return app(PosLinkRepository::class)->whereNotLinked(
+            Product::query()->where('is_active', true),
+            PosLinkType::Product,
+            'products.id'
+        );
     }
 }

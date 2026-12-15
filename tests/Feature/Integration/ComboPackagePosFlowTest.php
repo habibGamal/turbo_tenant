@@ -20,9 +20,8 @@ use App\Plugins\OrderManagement\src\DTOs\PlaceOrderData;
 use App\Plugins\OrderManagement\src\Enums\PaymentMethod;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Services\Repositories\OrderRepository;
-use App\Plugins\PosIntegration\src\Models\PosLineMapping;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\POSProductResolver;
+use Tests\Support\PosLinks;
 
 // One combo with a component extra and note, followed from the storefront cart API through the
 // order snapshot to the POS payload — the path the per-plugin tests only cover in pieces.
@@ -44,9 +43,9 @@ beforeEach(function (): void {
     $sides = PackageGroup::create(['package_id' => $this->package->id, 'name' => 'Side', 'selection_type' => 'choose_one', 'min_selections' => 1, 'max_selections' => 1, 'sort_order' => 1]);
     $this->friesItem = PackageItem::create(['package_group_id' => $sides->id, 'product_id' => $this->fries->id, 'quantity' => 1, 'price_adjustment' => 0]);
 
-    ProductPosMapping::factory()->create(['product_id' => $this->burger->id, 'branch_id' => $this->branch->id, 'pos_item_id' => 'POS-BURGER']);
-    ProductPosMapping::factory()->create(['product_id' => $this->fries->id, 'branch_id' => $this->branch->id, 'pos_item_id' => 'POS-FRIES']);
-    ProductPosMapping::factory()->create(['product_id' => null, 'variant_id' => null, 'extra_option_item_id' => $this->cheese->id, 'branch_id' => $this->branch->id, 'pos_item_id' => 'POS-CHEESE']);
+    PosLinks::create(['product_id' => $this->burger->id, 'branch_id' => $this->branch->id, 'pos_item_id' => 'POS-BURGER']);
+    PosLinks::create(['product_id' => $this->fries->id, 'branch_id' => $this->branch->id, 'pos_item_id' => 'POS-FRIES']);
+    PosLinks::create(['product_id' => null, 'variant_id' => null, 'extra_option_item_id' => $this->cheese->id, 'branch_id' => $this->branch->id, 'pos_item_id' => 'POS-CHEESE']);
 
     $this->placeComboOrder = function (): Order {
         $this->actingAs($this->user)->postJson('/api/cart/items', [
@@ -91,7 +90,7 @@ it('snapshots component extras and notes and explodes them into the POS payload'
 });
 
 it('sends a package-mapped combo as one POS product with its customisation in the notes', function (): void {
-    PosLineMapping::create(['line_type' => 'package', 'line_reference_id' => $this->package->id, 'branch_id' => null, 'pos_item_id' => 'POS-BURGER-BOX']);
+    PosLinks::createLine(['line_type' => 'package', 'line_reference_id' => $this->package->id, 'branch_id' => null, 'pos_item_id' => 'POS-BURGER-BOX']);
 
     $order = ($this->placeComboOrder)();
     $item = $order->items()->with('components')->first();

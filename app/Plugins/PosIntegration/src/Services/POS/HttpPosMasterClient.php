@@ -7,9 +7,6 @@ namespace App\Plugins\PosIntegration\src\Services\POS;
 use App\Plugins\PosIntegration\src\DTOs\PosIntegrationConfig;
 use App\Plugins\PosIntegration\src\Exceptions\PosMasterUnavailable;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 final class HttpPosMasterClient implements PosMasterClient
 {
@@ -88,38 +85,11 @@ final class HttpPosMasterClient implements PosMasterClient
      */
     private function fetch(string $path, array $query = [], int $timeout = 5): array
     {
-        $baseUrl = $this->getMasterRepoUrl();
-
-        $queryString = [];
-        foreach ($query as $key => $value) {
-            $formattedValue = is_array($value) ? ','.implode(',', $value) : (string) $value;
-            $queryString[] = $key.'='.$formattedValue;
-        }
-
-        $url = $baseUrl.$path.(! empty($queryString) ? '?'.implode('&', $queryString) : '');
-
-        try {
-            // The master POS answers 401 without its key.
-            $headers = $this->config->masterApiKey !== '' ? ['X-Api-Key' => $this->config->masterApiKey] : [];
-
-            $response = Http::withHeaders($headers)->timeout($timeout)->connectTimeout(3)->get($url);
-        } catch (Throwable $e) {
-            Log::error('POS master request failed', ['path' => $path, 'query' => $query, 'error' => $e->getMessage()]);
-
-            throw new PosMasterUnavailable(__('pos-integration::messages.master_unavailable'), 0, $e);
-        }
-
-        if (! $response->successful()) {
-            Log::error('POS master returned an error', ['path' => $path, 'query' => $query, 'status' => $response->status()]);
-
-            throw new PosMasterUnavailable(__('pos-integration::messages.master_unavailable'));
-        }
-
-        return (array) $response->json();
+        return (new PosCatalogClient($this->getMasterRepoUrl(), $this->config->masterApiKey))->fetch($path, $query, $timeout);
     }
 
     /**
-     * Get the master products repository base URL
+     * Get the master products repository base URL (the products source branch's link, or the legacy setting)
      *
      * @throws PosMasterUnavailable
      */

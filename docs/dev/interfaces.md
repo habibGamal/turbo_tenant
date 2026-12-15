@@ -99,7 +99,7 @@ All storefront and integration endpoints are served on a **store domain** (tenan
 | Paymob | Card/wallet payment intention, hosted checkout | Store Settings → payment tab (secret, public, integration ids, HMAC) | Order marked payment `failed`, cart kept, customer sees error | [Payments](features/payments.md) |
 | Kashier | Hosted payment | Store Settings → payment tab (merchant id, API key, secret) | Same | Payments |
 | Branch POS | `GET /api/can-accept-order`, `GET /api/get-shift-id`, `POST /api/web-orders/place-order` on each branch's `link` | Branch `link` (admin), integration token for callbacks | Retries, deferral, `needs_verification` on uncertain submission | [POS](features/pos-integration.md) |
-| POS master product repository | Product import and price sync | Store Settings → POS tab, `products_repo_link` | Admin page shows error | POS |
+| POS products source branch (legacy: master product repository) | Product import and price sync | Store Settings → POS tab, `products_source_branch_id` (legacy `products_repo_link`) | Admin page shows error | POS |
 | Meta Graph API | Conversions API events | Store Settings → Meta tab (pixel id, access token, test code); `META_GRAPH_VERSION`, `META_HTTP_TIMEOUT` | Queued job, results stored in `meta_capi_events` | [Meta marketing](features/meta-marketing.md) |
 | Expo push | Push notifications | User `expo_token` | Per-user failure counted in campaign stats | [Push notifications](features/push-notifications.md) |
 | Google | OAuth sign-in, ID-token verification | Store Settings → Google tab; `GOOGLE_ALLOWED_CLIENT_IDS` | Login rejected | [Accounts](features/customer-accounts.md) |

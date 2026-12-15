@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace App\Plugins\PosIntegration\src\Services;
 
+use App\Plugins\CatalogProducts\src\Models\Product;
+use App\Plugins\PosIntegration\src\Enums\PosLinkType;
 use App\Plugins\PosIntegration\src\Exceptions\PosMasterUnavailable;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
 use Illuminate\Support\Collection;
 
 final class PosCatalogDiff
 {
     public function __construct(
-        private readonly PosMasterClient $client
+        private readonly PosMasterClient $client,
+        private readonly PosLinkRepository $links,
     ) {}
 
     /**
@@ -27,9 +29,7 @@ final class PosCatalogDiff
     {
         $masterCategories = $this->client->getAllProductReferences();
 
-        $existingRefs = ProductPosMapping::query()
-            ->pluck('pos_item_id')
-            ->toArray();
+        $existingRefs = $this->links->allRefs();
 
         $newProducts = collect();
 
@@ -65,7 +65,7 @@ final class PosCatalogDiff
 
     /**
      * Find products with price differences between master and local.
-     * Loads all mappings with their products in one query, keyed by pos_item_id.
+     * Loads the product links and their products in two queries, keyed by POS item id.
      *
      * @return Collection<int, array{id: int, name: string, posRef: string, product_id: int, localPrice: float, localPriceAfterDiscount: float, masterPrice: float, masterPriceAfterDiscount: float}>
      *
@@ -97,11 +97,8 @@ final class PosCatalogDiff
             return $productsWithChanges;
         }
 
-        $mappings = ProductPosMapping::query()
-            ->with('product')
-            ->whereIn('pos_item_id', array_values(array_unique($posRefs)))
-            ->get()
-            ->keyBy('pos_item_id');
+        $productIdByRef = $this->links->targetsByRef(PosLinkType::Product, array_values(array_unique(array_map(strval(...), $posRefs))));
+        $products = Product::query()->whereIn('id', array_values($productIdByRef))->get()->keyBy('id');
 
         foreach ($masterProducts as $masterProduct) {
             $posRef = $masterProduct['productRef'] ?? $masterProduct['posRef'] ?? null;
@@ -109,12 +106,8 @@ final class PosCatalogDiff
                 continue;
             }
 
-            $mapping = $mappings->get($posRef);
-            if (! $mapping) {
-                continue;
-            }
-
-            $product = $mapping->product;
+            $productId = $productIdByRef[(string) $posRef] ?? null;
+            $product = $productId !== null ? $products->get($productId) : null;
             if (! $product) {
                 continue;
             }

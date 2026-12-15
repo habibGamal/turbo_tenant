@@ -3,15 +3,16 @@
 declare(strict_types=1);
 
 use App\Plugins\CatalogProducts\src\Models\Product;
-use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\PosMasterClient;
 use App\Plugins\PosIntegration\src\Services\PosCatalogDiff;
+use App\Plugins\PosIntegration\src\Services\PosLinkRepository;
+use Tests\Support\PosLinks;
 
 uses()->group('unit');
 
 beforeEach(function () {
     $this->client = mock(PosMasterClient::class);
-    $this->diff = new PosCatalogDiff($this->client);
+    $this->diff = new PosCatalogDiff($this->client, app(PosLinkRepository::class));
 });
 
 describe('PosCatalogDiff findNewProducts', function () {
@@ -39,7 +40,8 @@ describe('PosCatalogDiff findNewProducts', function () {
                 ],
             ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
+            'product_id' => Product::factory()->create()->id,
             'pos_item_id' => 'PROD-001',
         ]);
 
@@ -103,7 +105,7 @@ describe('PosCatalogDiff findProductsWithPriceChanges', function () {
             'price_after_discount' => 90.0,
         ]);
 
-        ProductPosMapping::factory()->create([
+        PosLinks::create([
             'product_id' => $product->id,
             'pos_item_id' => 'PROD-001',
         ]);
