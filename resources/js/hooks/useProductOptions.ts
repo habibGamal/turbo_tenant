@@ -7,6 +7,12 @@ import { useAddToCart } from '@/plugins/cart-engine/api';
 import { getEffectivePrice } from '@/lib/pricing';
 import { bestOffer, minOrderQuantity } from '@/lib/offers';
 
+// A product can keep a weight option attached after "sell by weight" is turned
+// off. Only weight-sold products may send a weight value, or the cart rejects it.
+function initialWeightValueId(product?: NormalizedProduct | Product | null): number | null {
+    return product?.sell_by_weight ? product.weight_option?.values?.[0]?.id ?? null : null;
+}
+
 interface UseProductOptionsProps {
     product?: NormalizedProduct | Product | null;
 }
@@ -21,7 +27,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
 
     const [quantity, setQuantity] = useState(defaultQuantity);
     const [selectedWeightValue, setSelectedWeightValue] = useState<number | null>(
-        product?.weight_option?.values?.[0]?.id || null
+        initialWeightValueId(product)
     );
     const [selectedVariant, setSelectedVariant] = useState<number | null>(
         product?.variants?.[0]?.id || null
@@ -42,7 +48,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
         if (!product) return;
         const firstWeight = product.weight_option?.values?.[0];
         setQuantity(product.sell_by_weight && firstWeight ? Number(firstWeight.value) : minOrderQuantity(product));
-        setSelectedWeightValue(firstWeight?.id ?? null);
+        setSelectedWeightValue(initialWeightValueId(product));
         setSelectedVariant(product.variants?.[0]?.id ?? null);
         setSelectedExtras(new Map(
             product.extraOption?.items?.filter(item => item.is_default).map(item => [item.id, 1]) ?? []
@@ -184,7 +190,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
             await addToCartMutation.mutateAsync({
                 product_id: product.id,
                 variant_id: selectedVariant,
-                weight_option_value_id: selectedWeightValue,
+                weight_option_value_id: product.sell_by_weight ? selectedWeightValue : null,
                 quantity: quantity.toString(),
                 extras: extrasArray,
             });
@@ -194,7 +200,7 @@ export function useProductOptions({ product }: UseProductOptionsProps) {
                 ? parseFloat(String(product.weight_option.values[0].value))
                 : minOrderQuantity(product);
             setQuantity(defaultQty);
-            setSelectedWeightValue(product.weight_option?.values?.[0]?.id || null);
+            setSelectedWeightValue(initialWeightValueId(product));
             setSelectedExtras(
                 new Map(
                     product.extraOption?.items
