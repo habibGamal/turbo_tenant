@@ -6,6 +6,7 @@ The project has no release tags; history is grouped by month from the git log on
 ## [Unreleased]
 
 ### Fixed
+- Hero slider images were cropped on wide screens (2560px and up showed only the middle 435px of a 1080px-tall image): the slide height cap is now `max(580px, 31.25vw)`, so the centered 1200 × 560 safe box of a 1920 × 1080 image is never cut ([docs](docs/dev/features/hero-banners.md)).
 - Product page (and the options popup) refused «أضف إلى السلة» with `This product is not sold by weight.` for a product that still had a weight option attached after «البيع بالوزن» was turned off: the page sent the first weight value anyway. It now sends a weight value only for products sold by weight.
 - The POS could not cancel a delivery order that was already out for delivery: the website answered `409 Disallowed status transition from out_for_delivery to cancelled`, so the order stayed open on the website. `out_for_delivery → cancelled` is now allowed ([docs](docs/dev/pos-website-link.md)).
 - Store logo in the header and footer showed zoomed in and cropped on iPhone Safari: the size classes sat on the image wrapper while the `<img>` kept `w-full h-full object-cover`, so WebKit stretched the wrapper to the logo's file width and cropped it. `ImageWithFallback` takes a new `imgClassName`; the logo now sizes the `<img>` itself (`h-12`, footer `h-10`, at most 10rem wide, `object-contain`) on a transparent background.

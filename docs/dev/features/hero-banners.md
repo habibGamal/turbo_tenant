@@ -12,6 +12,8 @@ The rotating promotional carousel at the top of the storefront home page, with b
 
 **المحتوى والتسويق › سلايدر** (Content & marketing › Slider): create a slide with title, subtitle and badge (EN/AR), primary CTA text/link, optional secondary CTA, image (optimized automatically), gradient, icon, sort order and active flag. Links can point to storefront paths such as `/products/12` or `/menu`, or to external URLs.
 
+Slide images are cropped with `object-cover` to the slide box: at least 300px tall on phones (360px from `sm`), 16:9 from `md` with the height capped at `max(580px, 31.25vw)`. Design images at 1920 × 1080 and keep logos and text inside the centered 1200 × 560 safe box: phones crop the sides down to about 1300px of the width, and the cap keeps at least 600px of the height visible on any wide screen.
+
 ### Customer
 
 Slides rotate on the home page (slot `home.hero`); buttons follow their links.

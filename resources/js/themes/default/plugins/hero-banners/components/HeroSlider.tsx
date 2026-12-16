@@ -153,8 +153,10 @@ export default function HeroSlider({ slides = [] }: HeroSliderProps) {
                         const primaryCta = resolveStorefrontHref(slide.cta_link);
                         const secondaryCta = resolveStorefrontHref(slide.secondary_cta_link);
 
+                        // Height cap: 580px, or 31.25vw (600/1920) on wide screens, so the
+                        // centered 1200 x 560 safe box of a 1920 x 1080 image is never cropped.
                         const slideContent = (
-                            <div className="relative min-h-[300px] sm:min-h-[360px] md:aspect-[16/9] md:max-h-[580px] w-full flex items-center overflow-hidden">
+                            <div className="relative min-h-[300px] sm:min-h-[360px] md:aspect-[16/9] md:max-h-[max(580px,31.25vw)] w-full flex items-center overflow-hidden">
                                 {/* Background: Image or Gradient */}
                                 {slide.image ? (
                                     <>
