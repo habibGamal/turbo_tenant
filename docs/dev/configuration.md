@@ -72,7 +72,7 @@ Edited at **إعدادات المتجر** (Store settings). Tabs come from plugi
 
 | Tab (Arabic label) | Keys | Effect | Feature |
 | --- | --- | --- | --- |
-| المظهر والألوان (Appearance) | `theme`, color/radius customizations | Storefront theme CSS | [Store settings](features/store-settings.md) |
+| المظهر والألوان (Appearance) | `theme`, color/radius customizations; `seasonal_theme` (season, `ends_on`) | Storefront theme CSS; seasonal snow | [Store settings](features/store-settings.md) |
 | بطاقات الواجهة (Storefront cards) | `product_show_cards` | Product card display | Store settings |
 | الهوية والمتجر (Identity) | `site_name`, `site_name_ar`, `site_description`, `site_logo`, `svg_logo`, `site_favicon`, `image_placeholder`, `contact_*`, `whatsapp_number`, `social_*` | Branding, floating WhatsApp CTA, footer, admin brand name | Store settings |
 | النظام وساعات العمل (System & hours) | `maintenance_mode`, `work_times`, `accept_orders_after_work_times`, `currency`, Google OAuth keys, SMTP `mail_*` | Ordering hours, currency, sign-in, email | Store settings, [Checkout](features/checkout-and-orders.md) |

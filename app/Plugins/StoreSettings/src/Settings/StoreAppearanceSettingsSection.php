@@ -7,12 +7,15 @@ namespace App\Plugins\StoreSettings\src\Settings;
 use App\Core\Contracts\SettingDefinition;
 use App\Enums\SettingKey;
 use App\Plugins\StoreSettings\src\Contracts\SettingsSection;
+use App\Plugins\StoreSettings\src\Theme\SeasonalTheme;
 use App\Plugins\StoreSettings\src\Theme\ThemePresets;
 use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 
 final class StoreAppearanceSettingsSection implements SettingsSection
@@ -75,6 +78,27 @@ final class StoreAppearanceSettingsSection implements SettingsSection
                                 ->helperText('درجة استدارة حواف الأزرار والبطاقات وحقول الإدخال.'),
                         ]),
                     ]),
+
+                Section::make('الثيم الموسمي')
+                    ->description('تأثير مؤقت على واجهة المتجر في المواسم والأعياد، دون تغيير ألوان المتجر. في عيد الميلاد تتساقط ندف ثلج خفيفة على الصفحة، ولا تظهر لمن فعّل خيار تقليل الحركة في جهازه.')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            Select::make('seasonal_theme.season')
+                                ->label('الموسم')
+                                ->options(SeasonalTheme::options())
+                                ->default(SeasonalTheme::NONE)
+                                ->selectablePlaceholder(false)
+                                ->live()
+                                ->helperText('اختر «عيد الميلاد ورأس السنة» لتفعيل تساقط الثلج، أو «بدون» لإيقافه.'),
+                            DatePicker::make('seasonal_theme.ends_on')
+                                ->label('إيقاف تلقائي بعد تاريخ')
+                                ->native(false)
+                                ->displayFormat('Y-m-d')
+                                ->nullable()
+                                ->visible(fn (Get $get): bool => ($get('seasonal_theme.season') ?? SeasonalTheme::NONE) !== SeasonalTheme::NONE)
+                                ->helperText('اختياري: يتوقف الثلج تلقائياً بعد نهاية هذا اليوم.'),
+                        ]),
+                    ]),
             ]);
     }
 
@@ -83,6 +107,6 @@ final class StoreAppearanceSettingsSection implements SettingsSection
      */
     public function keys(): array
     {
-        return [SettingKey::THEME];
+        return [SettingKey::THEME, SettingKey::SEASONAL_THEME];
     }
 }

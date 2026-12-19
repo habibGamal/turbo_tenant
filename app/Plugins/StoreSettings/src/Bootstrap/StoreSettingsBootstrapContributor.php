@@ -7,6 +7,7 @@ namespace App\Plugins\StoreSettings\src\Bootstrap;
 use App\Core\Contracts\SettingsRepository;
 use App\Core\Plugins\Contracts\BootstrapContributor;
 use App\Enums\SettingKey;
+use App\Plugins\StoreSettings\src\Theme\SeasonalTheme;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,6 +15,7 @@ final class StoreSettingsBootstrapContributor implements BootstrapContributor
 {
     public function __construct(
         private readonly SettingsRepository $settingService,
+        private readonly SeasonalTheme $seasonalTheme = new SeasonalTheme,
     ) {}
 
     public function pluginId(): string
@@ -42,6 +44,7 @@ final class StoreSettingsBootstrapContributor implements BootstrapContributor
                 'social_links' => $this->settingService->get(SettingKey::SOCIAL_LINKS),
                 'product_show_cards' => $this->settingService->get(SettingKey::PRODUCT_SHOW_CARDS),
                 'currency' => $this->settingService->get('currency', 'EGP'),
+                'seasonal_theme' => $this->seasonalTheme->resolve((array) $this->settingService->get(SettingKey::SEASONAL_THEME, [])),
             ],
         ];
     }

@@ -40,6 +40,12 @@ Every theme implements these `data-testid` attributes so the E2E suite runs acro
 | `search-suggestions-container` | Search autocomplete popover |
 | `search-suggestion-item` | Single search suggestion item |
 
+### Seasonal theme (`store-settings`, only while a season is on)
+
+| `data-testid` | Element |
+| --- | --- |
+| `seasonal-snow` | Falling snow canvas |
+
 ### Hero banners (`hero-banners`)
 
 | `data-testid` | Element |

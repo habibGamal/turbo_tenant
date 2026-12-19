@@ -4,6 +4,7 @@ import Footer from '@/themes/default/components/Footer';
 import FloatingWhatsAppButton from '@/themes/default/components/FloatingWhatsAppButton';
 import { PageTransition } from '@/components/PageTransition';
 import { cn } from '@/lib/utils';
+import { SeasonalEffects } from '@/themes/default/components/seasonal';
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -30,6 +31,9 @@ export default function MainLayout({ children, categories = [], cartItemsCount =
 
             {/* Floating WhatsApp CTA */}
             <FloatingWhatsAppButton />
+
+            {/* Seasonal page effects such as snow */}
+            <SeasonalEffects />
         </div>
     );
 }
