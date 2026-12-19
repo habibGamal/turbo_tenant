@@ -131,7 +131,7 @@ final class ThemeSettingsTest extends TestCase
 
         $this->assertInstanceOf(StoreAppearanceSettingsSection::class, $appearanceSection);
         $this->assertSame(15, $appearanceSection->sort());
-        $this->assertSame([SettingKey::THEME], $appearanceSection->keys());
+        $this->assertSame([SettingKey::THEME, SettingKey::SEASONAL_THEME], $appearanceSection->keys());
         $this->assertSame('المظهر والألوان', $appearanceSection->tab()->getLabel());
     }
 

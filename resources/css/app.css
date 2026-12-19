@@ -247,3 +247,25 @@ input[type="search"]::-webkit-search-results-decoration {
     background-color: var(--muted) !important;
     color: var(--foreground) !important;
 }
+
+/* Seasonal theme: twinkling header lights (see components/seasonal) */
+@keyframes seasonalTwinkle {
+    0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 6px 1px currentColor;
+    }
+    50% {
+        opacity: 0.45;
+        box-shadow: 0 0 1px 0 currentColor;
+    }
+}
+
+.seasonal-bulb {
+    animation: seasonalTwinkle 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .seasonal-bulb {
+        animation: none;
+    }
+}

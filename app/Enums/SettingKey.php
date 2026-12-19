@@ -33,6 +33,7 @@ enum SettingKey: string implements SettingDefinition
     case WORK_TIMES = 'work_times';
     case ACCEPT_ORDERS_AFTER_WORK_TIMES = 'accept_orders_after_work_times';
     case THEME = 'theme';
+    case SEASONAL_THEME = 'seasonal_theme';
 
     // Mail Settings
     case MAIL_MAILER = 'mail_mailer';
@@ -61,6 +62,7 @@ enum SettingKey: string implements SettingDefinition
             self::PRODUCT_SHOW_CARDS => [],
             self::WORK_TIMES => [],
             self::THEME => [],
+            self::SEASONAL_THEME => [],
             self::ACCEPT_ORDERS_AFTER_WORK_TIMES => true,
             self::MAIL_MAILER => 'smtp',
             self::MAIL_HOST => 'smtp.mailtrap.io',
@@ -74,7 +76,7 @@ enum SettingKey: string implements SettingDefinition
     {
         return match ($this) {
             self::MAINTENANCE_MODE, self::ACCEPT_ORDERS_AFTER_WORK_TIMES => SettingType::Boolean,
-            self::SOCIAL_LINKS, self::PRODUCT_SHOW_CARDS, self::WORK_TIMES, self::THEME => SettingType::Json,
+            self::SOCIAL_LINKS, self::PRODUCT_SHOW_CARDS, self::WORK_TIMES, self::THEME, self::SEASONAL_THEME => SettingType::Json,
             self::MAIL_PORT => SettingType::Number,
             default => SettingType::Text,
         };
