@@ -44,11 +44,7 @@ Every theme implements these `data-testid` attributes so the E2E suite runs acro
 
 | `data-testid` | Element |
 | --- | --- |
-| `seasonal-greeting` | Greeting bar above the header |
-| `seasonal-greeting-close` | Button that closes the greeting bar |
 | `seasonal-snow` | Falling snow canvas |
-| `seasonal-garland` | Lights under the header |
-| `seasonal-logo-hat` | Hat on the store logo |
 
 ### Hero banners (`hero-banners`)
 

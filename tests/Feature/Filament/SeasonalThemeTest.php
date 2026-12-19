@@ -27,16 +27,11 @@ final class SeasonalThemeTest extends TestCase
         $this->assertNull($resolver->resolve(['season' => ['christmas']]));
     }
 
-    public function test_resolver_returns_christmas_with_defaults(): void
+    public function test_resolver_returns_christmas_when_on(): void
     {
         $this->assertSame(
-            ['season' => 'christmas', 'snow' => true, 'greeting' => true],
+            ['season' => 'christmas'],
             (new SeasonalTheme)->resolve(['season' => 'christmas']),
-        );
-
-        $this->assertSame(
-            ['season' => 'christmas', 'snow' => false, 'greeting' => true],
-            (new SeasonalTheme)->resolve(['season' => 'christmas', 'snow' => false, 'greeting' => true]),
         );
     }
 
@@ -63,15 +58,11 @@ final class SeasonalThemeTest extends TestCase
         app(SettingsRepository::class)->set(SettingKey::SEASONAL_THEME, [
             'season' => 'christmas',
             'ends_on' => null,
-            'snow' => false,
-            'greeting' => true,
         ]);
 
         $this->getJson('/api/tenant/bootstrap')
             ->assertOk()
-            ->assertJsonPath('settings.seasonal_theme.season', 'christmas')
-            ->assertJsonPath('settings.seasonal_theme.snow', false)
-            ->assertJsonPath('settings.seasonal_theme.greeting', true);
+            ->assertJsonPath('settings.seasonal_theme', ['season' => 'christmas']);
     }
 
     public function test_bootstrap_hides_an_expired_season(): void
@@ -107,8 +98,6 @@ final class SeasonalThemeTest extends TestCase
             ->assertSee('الثيم الموسمي')
             ->set('data.seasonal_theme.season', 'christmas')
             ->set('data.seasonal_theme.ends_on', '2027-01-07')
-            ->set('data.seasonal_theme.snow', true)
-            ->set('data.seasonal_theme.greeting', false)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -116,7 +105,5 @@ final class SeasonalThemeTest extends TestCase
         $this->assertIsArray($saved);
         $this->assertSame('christmas', $saved['season']);
         $this->assertSame('2027-01-07', $saved['ends_on']);
-        $this->assertTrue($saved['snow']);
-        $this->assertFalse($saved['greeting']);
     }
 }

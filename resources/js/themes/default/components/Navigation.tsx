@@ -10,7 +10,6 @@ import { CartButton } from "./navigation/CartButton";
 import { UserMenu } from "./navigation/UserMenu";
 import { MobileMenu } from "./navigation/MobileMenu";
 import { MobileBottomNav } from "./navigation/MobileBottomNav";
-import { SeasonalHeaderDecor } from "./seasonal";
 import { PluginSlot } from "@/core/slots/PluginSlot";
 import { useTenantSafe } from "@/core/context/TenantContext";
 import { useAuth } from "@/core/context/AuthContext";
@@ -272,7 +271,6 @@ export default function Navigation({
                         </div>
                     )}
                 </div>
-                <SeasonalHeaderDecor />
             </header>
 
             {/* Mobile Bottom Navigation */}

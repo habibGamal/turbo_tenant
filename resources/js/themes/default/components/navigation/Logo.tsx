@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ScrollText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ImageWithFallback } from "@/components/ui/image";
-import { SeasonalLogoDecor } from "../seasonal";
 
 interface LogoProps {
     siteLogo?: string;
@@ -17,8 +16,7 @@ export function Logo({ siteLogo, siteName, siteNameAr }: LogoProps) {
     const displayName = i18n.language === 'ar' && siteNameAr ? siteNameAr : siteName;
 
     return (
-        <Link to="/" className="relative flex items-center gap-2 shrink-0">
-            <SeasonalLogoDecor />
+        <Link to="/" className="flex items-center gap-2 shrink-0">
             {siteLogo ? (
                 <ImageWithFallback
                     src={siteLogo}

@@ -525,11 +525,5 @@
   "nationwideShippingAvailable": "Nationwide shipping available",
   "chatOnWhatsApp": "Chat with us on WhatsApp",
   "minOrderQuantityNote": "Minimum order for this product: {{quantity}}",
-  "offerEndsAt": "Offer ends {{date}}",
-  "seasonal": {
-    "close": "Close greeting",
-    "christmas": {
-      "greeting": "Merry Christmas and a Happy New Year!"
-    }
-  }
+  "offerEndsAt": "Offer ends {{date}}"
 }

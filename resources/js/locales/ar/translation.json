@@ -523,11 +523,5 @@
   "nationwideShippingAvailable": "متاح الشحن لجميع المحافظات",
   "chatOnWhatsApp": "تواصل معنا عبر واتساب",
   "minOrderQuantityNote": "الحد الأدنى لطلب هذا المنتج: {{quantity}}",
-  "offerEndsAt": "ينتهي العرض في {{date}}",
-  "seasonal": {
-    "close": "إغلاق التهنئة",
-    "christmas": {
-      "greeting": "عيد ميلاد مجيد وكل عام وأنتم بخير"
-    }
-  }
+  "offerEndsAt": "ينتهي العرض في {{date}}"
 }

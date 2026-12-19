@@ -9,10 +9,10 @@ use Carbon\CarbonInterface;
 use Throwable;
 
 /**
- * Seasonal storefront decorations (e.g. Christmas) that a store admin can switch on.
+ * Seasonal storefront effect (Christmas: falling snow) that a store admin can switch on.
  *
  * Stored under the `seasonal_theme` setting as:
- *   ['season' => 'none'|'christmas', 'ends_on' => 'Y-m-d'|null, 'snow' => bool, 'greeting' => bool]
+ *   ['season' => 'none'|'christmas', 'ends_on' => 'Y-m-d'|null]
  */
 final class SeasonalTheme
 {
@@ -35,7 +35,7 @@ final class SeasonalTheme
      * Resolve what the storefront should show right now, or null when nothing is active.
      *
      * @param  array<string, mixed>  $config
-     * @return array{season: string, snow: bool, greeting: bool}|null
+     * @return array{season: string}|null
      */
     public function resolve(array $config, ?CarbonInterface $now = null): ?array
     {
@@ -52,11 +52,7 @@ final class SeasonalTheme
             return null;
         }
 
-        return [
-            'season' => $season,
-            'snow' => (bool) ($config['snow'] ?? true),
-            'greeting' => (bool) ($config['greeting'] ?? true),
-        ];
+        return ['season' => $season];
     }
 
     private function parseDate(mixed $value): ?string

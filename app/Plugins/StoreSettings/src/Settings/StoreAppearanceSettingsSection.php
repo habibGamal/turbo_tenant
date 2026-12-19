@@ -12,7 +12,6 @@ use App\Plugins\StoreSettings\src\Theme\ThemePresets;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -81,7 +80,7 @@ final class StoreAppearanceSettingsSection implements SettingsSection
                     ]),
 
                 Section::make('الثيم الموسمي')
-                    ->description('زينة مؤقتة تظهر على واجهة المتجر في المواسم والأعياد، دون تغيير ألوان المتجر.')
+                    ->description('تأثير مؤقت على واجهة المتجر في المواسم والأعياد، دون تغيير ألوان المتجر. في عيد الميلاد تتساقط ندف ثلج خفيفة على الصفحة، ولا تظهر لمن فعّل خيار تقليل الحركة في جهازه.')
                     ->schema([
                         Grid::make(2)->schema([
                             Select::make('seasonal_theme.season')
@@ -90,27 +89,15 @@ final class StoreAppearanceSettingsSection implements SettingsSection
                                 ->default(SeasonalTheme::NONE)
                                 ->selectablePlaceholder(false)
                                 ->live()
-                                ->helperText('اختر «عيد الميلاد ورأس السنة» لتفعيل الزينة، أو «بدون» لإيقافها.'),
+                                ->helperText('اختر «عيد الميلاد ورأس السنة» لتفعيل تساقط الثلج، أو «بدون» لإيقافه.'),
                             DatePicker::make('seasonal_theme.ends_on')
                                 ->label('إيقاف تلقائي بعد تاريخ')
                                 ->native(false)
                                 ->displayFormat('Y-m-d')
                                 ->nullable()
                                 ->visible(fn (Get $get): bool => ($get('seasonal_theme.season') ?? SeasonalTheme::NONE) !== SeasonalTheme::NONE)
-                                ->helperText('اختياري: تختفي الزينة تلقائياً بعد نهاية هذا اليوم.'),
+                                ->helperText('اختياري: يتوقف الثلج تلقائياً بعد نهاية هذا اليوم.'),
                         ]),
-                        Grid::make(2)
-                            ->visible(fn (Get $get): bool => ($get('seasonal_theme.season') ?? SeasonalTheme::NONE) !== SeasonalTheme::NONE)
-                            ->schema([
-                                Toggle::make('seasonal_theme.snow')
-                                    ->label('تساقط الثلج')
-                                    ->default(true)
-                                    ->helperText('ندف ثلج خفيفة تتساقط على الصفحة، ولا تظهر لمن فعّل خيار تقليل الحركة في جهازه.'),
-                                Toggle::make('seasonal_theme.greeting')
-                                    ->label('شريط التهنئة')
-                                    ->default(true)
-                                    ->helperText('شريط تهنئة أعلى الصفحة يستطيع العميل إغلاقه.'),
-                            ]),
                     ]),
             ]);
     }
